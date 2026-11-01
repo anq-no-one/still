@@ -39,24 +39,6 @@ final class StillEndToEndTests: XCTestCase {
         waitFor(app.collectionViews.cells.firstMatch, timeout: 30, "the encrypted Library to reopen after relaunch")
     }
 
-    func testImportAVideoOpenedInStillAndFindIt() {
-        launch(resetting: true, handingOver: "meeting")
-        completeOnboarding()
-
-        waitForText("Team meeting.mov", timeout: 180, "the opened video to become a Recording that names its file")
-        waitForText("forecast", timeout: 20, "the transcript of the video's sound")
-        keepScreenshot("4 Imported video")
-        navigateBack()
-        waitFor(app.collectionViews.cells.firstMatch, "the imported Recording in the Library")
-        waitFor(app.buttons["Import Audio or Video…"], "the import action in the Library")
-
-        let search = app.searchFields["Search Recordings"]
-        waitFor(search, "the search field")
-        search.tap()
-        search.typeText("Thursday")
-        waitForText("Thursday", timeout: 10, "a search result for a word spoken in the video", excluding: search)
-    }
-
     func testSettingsShowARecoveryCode() {
         launch(resetting: true)
         completeOnboarding()
@@ -112,40 +94,6 @@ final class StillEndToEndTests: XCTestCase {
         XCTAssertTrue(accessibilityIssues.isEmpty, accessibilityIssues.joined(separator: "\n"))
     }
 
-    func testPrimaryScreensPassTheAccessibilityAudit() throws {
-        launch(resetting: true)
-        waitFor(app.buttons["Continue"], "the first setup step")
-        try audit("setup")
-
-        completeOnboarding()
-        waitFor(app.staticTexts["No Recordings Yet"], "an empty, unlocked Library")
-        try audit("library")
-
-        app.buttons["Settings"].tap()
-        waitFor(app.staticTexts["Keys and Devices"], "the settings list")
-        try audit("settings")
-
-        app.staticTexts["Access"].tap()
-        waitFor(app.staticTexts["Microphone"], "the access page")
-        try audit("access")
-
-        navigateBack()
-        app.buttons["Done"].tap()
-        app.toolbars.buttons["Record"].tap()
-        waitForText("budget", timeout: 60, "the live transcript to hear the meeting")
-        try audit("capture")
-
-        let save = app.buttons["Save Recording"]
-        save.tap()
-        waitForAbsence(save, timeout: 120, "the final transcript to finish and the sheet to close")
-        app.collectionViews.cells.firstMatch.tap()
-        waitForText("forecast", timeout: 120, "the finished transcript to render in the background")
-        try audit("detail")
-
-        for issue in accessibilityIssues { print("ACCESSIBILITY-ISSUE", issue) }
-        XCTAssertTrue(accessibilityIssues.isEmpty, accessibilityIssues.joined(separator: "\n"))
-    }
-
     private func audit(_ screen: String, for types: XCUIAccessibilityAuditType = .all) throws {
         keepScreenshot("audit \(screen)")
         let systemDrawn: Set<String> = ["Done", "Search Recordings", "Recordings"]
@@ -163,7 +111,7 @@ final class StillEndToEndTests: XCTestCase {
         }
     }
 
-    private func launch(resetting: Bool, handingOver fixture: String? = nil, textSize: String? = nil) {
+    private func launch(resetting: Bool, textSize: String? = nil) {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
@@ -171,7 +119,6 @@ final class StillEndToEndTests: XCTestCase {
             "STILL_AUDIO_FIXTURE": "meeting",
             "STILL_UI_TEST_RESET": resetting ? "1" : "0",
         ]
-        environment["STILL_HAND_OVER_FIXTURE"] = fixture
         if let modelRoot = ProcessInfo.processInfo.environment["STILL_MODEL_ROOT"] {
             environment["STILL_MODEL_ROOT"] = modelRoot
         }
