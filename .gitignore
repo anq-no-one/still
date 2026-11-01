@@ -1,6 +1,5 @@
 *.xcuserstate
 .DS_Store
-.claude/*.local.md
 Artifacts/
 DerivedData/
 Release/build/

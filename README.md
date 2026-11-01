@@ -32,3 +32,7 @@ A Debug build hears `Still/DebugSupport/meeting.fixture.caf` instead of the micr
 ## Product path
 
 The next slices are Mac system-audio capture, local summaries and semantic search, opt-in encrypted iCloud sync, and offline translation. Sync must stay off until the user explicitly enables it because enabling sync sends encrypted meeting data through iCloud.
+
+## License
+
+[MIT](LICENSE)

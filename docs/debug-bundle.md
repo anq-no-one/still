@@ -73,7 +73,7 @@ checking, and the app asks again when it becomes active or Settings › Diagnost
   `memory.pressure`, `crash.previous`, `user.marker`, `bugReport.*`. Records made during a capture
   carry `recordingID`.
 
-## Triage a bundle with Claude
+## Triage a bundle
 
 ```sh
 bin/bug-reports.sh                 # reports collected on this Mac that are not handled yet
@@ -88,7 +88,7 @@ Fastfile) and binaries in the shared DerivedData products (Debug), and writes
 `symbolicated/threads.txt`, `hangs.txt`, `crashes.txt` and `marker-*-threads.txt`. System
 frames stay as image + offset.
 
-Reading order for an agent: `summary.md` → `note.txt` and `attachments/` (look at the images) →
+Reading order: `summary.md` → `note.txt` and `attachments/` (look at the images) →
 the marked moment's folder → `symbolicated/` → the matching `recordings/<id>/devlog.jsonl` → the
 source folder `summary.md` names. Useful queries:
 
