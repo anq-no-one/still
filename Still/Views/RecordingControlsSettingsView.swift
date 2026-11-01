@@ -20,7 +20,7 @@ struct RecordingControlsSettingsView: View {
                     .foregroundStyle(.attention)
                     .font(.callout)
             }
-            Toggle("Open Still at Login", isOn: Binding(get: { login.isEnabled }, set: login.set))
+            Toggle("Open Still at Login", isOn: Binding(get: { login.isEnabled }, set: { login.set($0) }))
             if let problem = login.problem {
                 Label(problem, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.attention)
