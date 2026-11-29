@@ -40,5 +40,13 @@
 			<string>Any</string>
 		</dict>
 	</dict>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/anq-no-one/still/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>y2bvH02NfeMppsBXZYY+GA0cfleMedq4zXFJAjhJ+6M=</string>
 </dict>
 </plist>

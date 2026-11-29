@@ -8,6 +8,9 @@ options:
 packages:
   StillKit:
     path: .
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -32,6 +35,7 @@ targets:
         product: StillCore
       - package: StillKit
         product: StillCapture
+      - package: Sparkle
       - target: TranscribeHelper
         embed: true
         codeSign: true
@@ -61,6 +65,10 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
+        SUFeedURL: https://github.com/anq-no-one/still/releases/latest/download/appcast.xml
+        SUPublicEDKey: y2bvH02NfeMppsBXZYY+GA0cfleMedq4zXFJAjhJ+6M=
+        SUEnableAutomaticChecks: true
+        SUAutomaticallyUpdate: true
         LSApplicationCategoryType: public.app-category.productivity
         NSMicrophoneUsageDescription: Still records your side of the call.
         NSAudioCaptureUsageDescription: Still records the other people in the call from the call app.
@@ -137,6 +145,11 @@ targets:
         UIBackgroundModes:
           - audio
         UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         NSUbiquitousContainers:
           iCloud.com.andrii.still:
             NSUbiquitousContainerIsDocumentScopePublic: false

@@ -12,6 +12,8 @@ Version 1 grew to 45,000 lines: notes, a local language model, semantic search, 
 
 **The Mac app is distributed with Developer ID, not the Mac App Store.** To read another app's captions, Still needs Accessibility, and the App Sandbox does not allow it. Granola ships the same way. The iPhone app stays in the App Store.
 
+**Updates come from GitHub Releases through Sparkle.** The release publishes a notarized disk image and a signed `appcast.xml`. Sparkle checks the feed and installs the update, and the person can turn the checks off. We do not write our own updater.
+
 **Two tracks instead of one mix.** The microphone is the owner, and a Core Audio process tap of the call app holds everyone else. So only the remote track needs diarization, and the owner's name comes from the caption that matches the microphone.
 
 **Transcription runs in a child process.** `still-transcribe` handles one meeting and exits, so the models never stay in the menu-bar app's memory. It starts only when `IdlePolicy` allows it.

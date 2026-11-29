@@ -1,0 +1,32 @@
+# Releasing Still
+
+## Mac: GitHub Releases with self-update
+
+```sh
+bin/release.sh mac 2.0.0
+```
+
+The script archives the Mac app, exports it with Developer ID, notarizes and staples the app and the disk image, and publishes a GitHub release `v2.0.0` with these files:
+
+| File | Use |
+|---|---|
+| `Still.dmg` | The stable download link: `releases/latest/download/Still.dmg` |
+| `Still-2.0.0.dmg` | The file that the update feed points to |
+| `appcast.xml` | The Sparkle update feed, read from `releases/latest/download/appcast.xml` |
+| `Still-2.0.0-dSYMs.zip` | Debug symbols. A copy also stays in `~/Library/Developer/Xcode/Archives/Still-dSYMs/` |
+
+Installed copies check the feed once a day and install a new version when Still quits. Settings ▸ Updates turns off the checks or the automatic install.
+
+Before a release, Xcode ▸ Settings ▸ Accounts has the Account Holder's Apple ID signed in. The export signs with the cloud-managed Developer ID certificate of that account, and Apple refuses that certificate to API keys. If a local **Developer ID Application** certificate is in the keychain, the script also signs the disk image with it.
+
+The update signing key is the EdDSA key in the login keychain, account `still`. Its backup is the 1Password item `Home/still - Sparkle update signing key`. On a new Mac, restore it with `generate_keys --account still -f <file>`. If the key is lost, installed copies can not update again.
+
+## iPhone: TestFlight
+
+```sh
+bin/release.sh ios
+```
+
+The build number is the UTC time, `YYYYMMDDHHMM`. The App Store Connect API key comes from 1Password, `Home/colouring - App Store Connect API`.
+
+The Mac app is not on TestFlight: TestFlight for Mac needs the App Sandbox, and the sandbox does not allow Accessibility.

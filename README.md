@@ -22,6 +22,19 @@ Meetings/2026-11-29-180000-microsofteams-1a2b/
   transcript.md    the same, to read
 ```
 
+## Install on a Mac
+
+Download [Still.dmg](https://github.com/anq-no-one/still/releases/latest/download/Still.dmg), open it and drag Still to Applications. Or in Terminal:
+
+```sh
+curl -fL -o /tmp/Still.dmg https://github.com/anq-no-one/still/releases/latest/download/Still.dmg \
+  && hdiutil attach -nobrowse -quiet /tmp/Still.dmg \
+  && ditto /Volumes/Still/Still.app /Applications/Still.app \
+  && hdiutil detach -quiet /Volumes/Still && open /Applications/Still.app
+```
+
+Still is notarized by Apple and updates itself. To stop the update checks, turn them off in Settings ▸ Updates.
+
 ## Setup on the Mac
 
 1. Open Still. It lives in the menu bar.
@@ -31,6 +44,8 @@ Meetings/2026-11-29-180000-microsofteams-1a2b/
 5. For Claude Code: `claude mcp add still -- /Applications/Still.app/Contents/Helpers/still-mcp`
 
 ## Build
+
+Releases: [docs/release.md](docs/release.md).
 
 ```sh
 bin/check.sh        # unit tests, MCP smoke test, Mac and iOS builds

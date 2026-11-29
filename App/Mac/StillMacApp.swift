@@ -7,10 +7,11 @@ import SwiftUI
 @main
 struct StillMacApp: App {
     @State private var model = AppModel()
+    @State private var updates = Updates()
 
     var body: some Scene {
         MenuBarExtra {
-            MenuContent(model: model)
+            MenuContent(model: model, updates: updates)
         } label: {
             Image(systemName: model.recorder?.isRecording == true ? "record.circle.fill" : "waveform")
                 .accessibilityLabel(model.recorder?.isRecording == true ? "Still is recording" : "Still")
@@ -18,7 +19,7 @@ struct StillMacApp: App {
         .menuBarExtraStyle(.menu)
 
         Settings {
-            SettingsView(model: model)
+            SettingsView(model: model, updates: updates)
         }
     }
 }
@@ -65,6 +66,7 @@ final class AppModel {
 
 struct MenuContent: View {
     let model: AppModel
+    let updates: Updates
 
     var body: some View {
         if let recorder = model.recorder {
@@ -93,6 +95,7 @@ struct MenuContent: View {
         Button("Open Meetings Folder") { model.openFolder() }
         Divider()
         SettingsLink { Text("Settings…") }
+        Button("Check for Updates…") { updates.checkNow() }
         Button("Quit Still") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
@@ -100,6 +103,7 @@ struct MenuContent: View {
 
 struct SettingsView: View {
     let model: AppModel
+    @Bindable var updates: Updates
     @State private var trusted = Accessibility.isTrusted
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -135,6 +139,13 @@ struct SettingsView: View {
                 }
                 Text("In Chrome, Arc, Edge or Brave, open the extensions page, turn on Developer mode and load this folder.")
                     .foregroundStyle(.secondary)
+            }
+
+            Section("Updates") {
+                Toggle("Check for Updates Automatically", isOn: $updates.checksAutomatically)
+                Toggle("Install Updates Automatically", isOn: $updates.installsAutomatically)
+                    .disabled(!updates.checksAutomatically)
+                Button("Check Now") { updates.checkNow() }
             }
 
             Section("AI Assistants (MCP)") {
