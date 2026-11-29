@@ -1,38 +1,44 @@
 # Still
 
-Still is an offline-first meeting notebook for iPhone, iPad, and Mac. The first working slice records microphone audio, performs on-device speech recognition, and stores transcripts in a local SwiftData library.
+Still records your calls on the Mac, keeps the audio private in your iCloud, and writes down who said each phrase.
 
-## Privacy boundary
+- **Records calls automatically.** It starts when Teams, Zoom, Slack, FaceTime, Meet in a browser and other call apps use the microphone, and stops when the call ends. Your microphone is one track (you), and the call app's own audio is the other track (everyone else).
+- **Knows who is speaking.** During the call, Still reads the live captions of Microsoft Teams and Google Meet. They tell it the name of the person who speaks at each moment. After the call, on-device diarization separates the voices, and each voice takes the caption name it matches.
+- **Transcribes when the Mac is free.** Transcription runs only on power or with a charged battery, with free memory, a cool Mac and no call in progress. It runs in a separate process that exits after each meeting.
+- **Syncs through iCloud Drive.** Every meeting is a folder in the app's private iCloud container, so your Macs and iPhone see the same meetings. The iPhone app records in-person meetings, and a Mac transcribes them.
+- **Serves transcripts over MCP.** `still-mcp` gives AI assistants three read-only tools: `list_meetings`, `get_transcript` and `search_transcripts`.
 
-- Speech recognition requires an on-device recognizer and fails instead of falling back to a server.
-- Meeting data lives in the app's local SwiftData store.
-- The app has no account, analytics SDK, network client, or cloud entitlement.
+All audio and speech recognition stay on your devices.
 
-## Run
+## Meeting folder
 
-```sh
-xcodegen generate
-open Still.xcodeproj
+```
+Meetings/2026-11-29-180000-microsofteams-1a2b/
+  meeting.json     title, app, start, end, tracks
+  me.caf           your microphone, AAC 16 kHz mono
+  others.caf       the call app's audio
+  cues.jsonl       caption names with times, written during the call
+  transcript.json  phrases with speaker, start, end, text
+  transcript.md    the same, to read
 ```
 
-Use a physical device or a Mac with microphone access.
+## Setup on the Mac
 
-## Checks
+1. Open Still. It lives in the menu bar.
+2. Allow the microphone and system audio recording when macOS asks.
+3. In Settings, allow Accessibility. Still needs it to read Teams and Meet captions.
+4. For Google Meet in Chrome, Arc, Edge or Brave, load the extension from Settings ▸ Show Google Meet Extension in Finder.
+5. For Claude Code: `claude mcp add still -- /Applications/Still.app/Contents/Helpers/still-mcp`
 
-`bin/check.sh` runs every check CI runs: the iOS build, the macOS unit tests, and the end-to-end suite. A green local run is enough; CI calls the same script.
+## Build
 
 ```sh
-bin/check.sh                   # everything
-bin/e2e.sh                     # end-to-end only, on a fresh silent simulator
-bin/e2e.sh --device <udid>     # a connected iPhone with UI Automation enabled
+bin/check.sh        # unit tests, MCP smoke test, Mac and iOS builds
+xcodegen generate   # then open Still.xcodeproj
 ```
 
-A Debug build hears `Still/DebugSupport/meeting.fixture.caf` instead of the microphone, so every run records the same meeting. Parakeet runs in the simulator too, so the suite checks the words it hears. The Model Pack is cached in `~/Library/Caches/Still-E2E/Models`, so only the first run downloads it. The selected language must support on-device speech recognition.
-
-## Product path
-
-The next slices are Mac system-audio capture, local summaries and semantic search, opt-in encrypted iCloud sync, and offline translation. Sync must stay off until the user explicitly enables it because enabling sync sends encrypted meeting data through iCloud.
+The core logic is a Swift package (`Sources/StillCore`, `StillMCP`, `StillCapture`, `StillEngine`), tested with `swift test`. `App/` holds the thin Mac and iOS apps.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Third-party models and code are listed in [NOTICE](NOTICE).

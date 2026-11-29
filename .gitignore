@@ -1,8 +1,8 @@
 *.xcuserstate
 .DS_Store
+.build/
 Artifacts/
 DerivedData/
 Release/build/
-fastlane/README.md
-fastlane/report.xml
+Still.xcodeproj/
 xcuserdata/

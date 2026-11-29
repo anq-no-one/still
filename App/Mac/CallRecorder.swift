@@ -1,0 +1,219 @@
+import AppKit
+import AVFoundation
+import Foundation
+import Observation
+import StillCapture
+import StillCore
+
+@MainActor
+@Observable
+final class CallRecorder {
+    enum State: Equatable {
+        case idle
+        case recording(app: String, since: Date)
+    }
+
+    private(set) var state = State.idle
+    private(set) var lastError: String?
+    var automatic: Bool {
+        didSet { UserDefaults.standard.set(automatic, forKey: "automatic") }
+    }
+    var ownerName: String {
+        didSet { UserDefaults.standard.set(ownerName, forKey: "ownerName") }
+    }
+
+    private let library: Library
+    private let bridge = CaptionBridge()
+    private var detector = CallDetector()
+    private var poll: Task<Void, Never>?
+    private var session: Session?
+    var onMeetingFinished: (() -> Void)?
+
+    init(library: Library) {
+        self.library = library
+        automatic = UserDefaults.standard.object(forKey: "automatic") as? Bool ?? true
+        ownerName = UserDefaults.standard.string(forKey: "ownerName") ?? ""
+        try? bridge.start()
+    }
+
+    var isRecording: Bool { session != nil }
+
+    func watch() {
+        poll?.cancel()
+        poll = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.tick()
+                try? await Task.sleep(for: .seconds(self?.session == nil ? 2 : 1))
+            }
+        }
+    }
+
+    func startManually() {
+        guard session == nil else { return }
+        let app = detector.activeCalls.first ?? CallApp(bundleID: "", name: "Call")
+        Task { await begin(app) }
+    }
+
+    func stop() {
+        Task { await end() }
+    }
+
+    private func tick() async {
+        let activity = await Task.detached(priority: .utility) { AudioActivity.current() }.value
+        let report = bridge.report()
+        let meetingTab = report?.inMeeting ?? browserShowsMeet(activity)
+        for event in detector.observe(activity, meetingTabOpen: meetingTab, at: Date()) {
+            switch event {
+            case .started(let app) where automatic && session == nil:
+                await begin(app)
+            case .ended(let app) where session?.app == app:
+                await end()
+            default:
+                break
+            }
+        }
+        session?.readCaptions(from: report)
+    }
+
+    private func browserShowsMeet(_ activity: [AudioProcessActivity]) -> Bool {
+        guard Accessibility.isTrusted else { return false }
+        return CallApp.known.filter(\.isBrowser).contains { app in
+            activity.contains { app.owns($0.bundleID) && $0.usesMicrophone }
+                && NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID)
+                    .contains { MeetCaptionReader.meetingTabOpen(pid: $0.processIdentifier) }
+        }
+    }
+
+    private func begin(_ app: CallApp) async {
+        guard await MicrophoneRecorder.requestAccess() else {
+            lastError = "Still has no access to the microphone."
+            return
+        }
+        do {
+            let session = try Session(app: app, library: library, ownerName: ownerName.isEmpty ? nil : ownerName, activity: AudioActivity.current())
+            self.session = session
+            state = .recording(app: app.name, since: session.meeting.startedAt)
+            lastError = nil
+        } catch {
+            lastError = "Recording did not start: \(error)"
+        }
+    }
+
+    private func end() async {
+        guard let session else { return }
+        self.session = nil
+        state = .idle
+        do {
+            try session.finish()
+        } catch {
+            lastError = "The recording was not saved: \(error)"
+        }
+        onMeetingFinished?()
+    }
+}
+
+@MainActor
+private final class Session {
+    let app: CallApp
+    private(set) var meeting: Meeting
+    private let library: Library
+    private let startHostTime = mach_absolute_time()
+    private let microphone = MicrophoneRecorder()
+    private let tap = ProcessTapRecorder()
+    private let cues: CueWriter
+    private var tracker: CaptionTracker?
+    private var reader: CaptionReader?
+    private var captionsRequested = false
+
+    init(app: CallApp, library: Library, ownerName: String?, activity: [AudioProcessActivity]) throws {
+        self.app = app
+        self.library = library
+        let start = Date()
+        meeting = Meeting(
+            id: Meeting.makeID(startedAt: start, app: app.name),
+            title: Self.title(for: app, at: start),
+            app: app.name,
+            startedAt: start,
+            recordedOn: LibraryAccess.deviceName,
+            ownerName: ownerName
+        )
+        try library.create(meeting)
+        cues = try library.cueWriter(for: meeting.id)
+
+        let me = Track(role: .me, file: "me.caf", startOffset: 0)
+        try microphone.start(writingTo: try library.audio(of: me, in: meeting))
+        meeting.tracks.append(me)
+
+        if !app.bundleID.isEmpty {
+            let others = Track(role: .others, file: "others.caf", startOffset: 0)
+            let bundleIDs = Set(app.processBundleIDs + activity.map(\.bundleID).filter(app.owns))
+            do {
+                try tap.start(bundleIDs: bundleIDs.sorted(), writingTo: try library.audio(of: others, in: meeting))
+                meeting.tracks.append(others)
+            } catch {
+                _ = tap.stop()
+            }
+        }
+        try library.save(meeting)
+    }
+
+    func readCaptions(from report: ExtensionReport?) {
+        let now = elapsed(mach_absolute_time())
+        if app.isBrowser, let report {
+            if report.inMeeting, let title = report.title, !title.isEmpty, meeting.title != title {
+                meeting.title = title
+            }
+            observe(report.rows, source: .meetCaptions, at: now)
+            return
+        }
+        guard Accessibility.isTrusted, let reader = currentReader() else { return }
+        let rows = reader.rows()
+        if rows.isEmpty, !captionsRequested, now > 5 {
+            captionsRequested = true
+            reader.turnCaptionsOn()
+        }
+        observe(rows, source: reader.source, at: now)
+    }
+
+    func finish() throws {
+        if let tracker {
+            var tracker = tracker
+            tracker.finish().forEach(cues.append)
+        }
+        let micStart = microphone.stop()
+        let tapStart = tap.stop()
+        meeting.endedAt = Date()
+        meeting.tracks = meeting.tracks.map { track in
+            var track = track
+            let first = track.role == .me ? micStart : tapStart
+            track.startOffset = first.map(elapsed) ?? 0
+            return track
+        }
+        try library.save(meeting)
+    }
+
+    private func observe(_ rows: [CaptionRow], source: Cue.Source, at now: TimeInterval) {
+        var tracker = tracker ?? CaptionTracker(source: source)
+        tracker.observe(rows, at: now).forEach(cues.append)
+        self.tracker = tracker
+    }
+
+    private func currentReader() -> CaptionReader? {
+        if let reader { return reader }
+        guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID).first?.processIdentifier else { return nil }
+        if app == .teams {
+            reader = TeamsCaptionReader(pid: pid)
+        } else if app.isBrowser {
+            reader = MeetCaptionReader(pid: pid)
+        }
+        return reader
+    }
+
+    private func elapsed(_ hostTime: UInt64) -> TimeInterval {
+        AVAudioTime.seconds(forHostTime: hostTime) - AVAudioTime.seconds(forHostTime: startHostTime)
+    }
+
+    private static func title(for app: CallApp, at date: Date) -> String {
+        "\(app.name) call, \(date.formatted(date: .abbreviated, time: .shortened))"
+    }
+}

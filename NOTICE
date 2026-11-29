@@ -16,3 +16,9 @@ Parakeet TDT 0.6B V3 (Core ML conversion)
   Licensed under the Creative Commons Attribution 4.0 International License
   https://creativecommons.org/licenses/by/4.0/
   The weights were not modified beyond conversion to Core ML and quantization.
+
+Speaker diarization models (Core ML conversion)
+  https://huggingface.co/FluidInference/speaker-diarization-coreml
+  Converted from pyannote/speaker-diarization-community-1
+  Licensed under the Creative Commons Attribution 4.0 International License
+  https://creativecommons.org/licenses/by/4.0/

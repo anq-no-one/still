@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Still for Google Meet",
+  "version": "1.0",
+  "description": "Tells the Still Mac app who is speaking in Google Meet, from Meet's own captions.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAq7vlAkfrkg+GFb+ozW5DS4NTn7VCfAWFPwA2frm+lbmAaXFI8K3+TOyy7N/MpyY+TpwkbqPzmEpyXBSjVtDZw5wqZEv5S8rY+m282ouiXSMLPeMPcyc57Dmot6pF0mnugi8Nl+L+m6su/Exek98RmrPczv6gR1FWHZAgy8YXyIt9ftaB0SDJUOrESqSAaTUZ8HJI4fycbWpCg+rc7zCB+LzOKbLOaUFZm5APogXXBE/2JUaAoKCtZvriIWi2wIWYG/HrIoK4MSfceS7FwA1nDKH1z9kO0CFlXXp4u4lVNeQ8N6g9uNMkrwDB7yEl3b/PlkZYGaD5OHcajH+8Q/zOGwIDAQAB",
+  "permissions": [],
+  "host_permissions": ["http://127.0.0.1:47311/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://meet.google.com/*"],
+      "js": ["meet.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

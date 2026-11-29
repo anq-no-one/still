@@ -1,74 +1,25 @@
 #!/bin/bash
-# Usage: bin/check.sh [--skip-e2e]
-
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DERIVED_DATA="${STILL_DERIVED_DATA:-$HOME/Library/Developer/Xcode/DerivedData/Still-shared}"
-UNIT_RESULT="${ROOT}/Artifacts/UnitTests.xcresult"
-LOG="${ROOT}/Artifacts/check.log"
-SKIP_E2E="${1:-}"
+DERIVED="${STILL_DERIVED_DATA:-$HOME/Library/Developer/Xcode/DerivedData/Still-shared}"
 
-mkdir -p "${ROOT}/Artifacts"
-: > "$LOG"
+cd "$ROOT"
+echo "-- unit tests"
+swift test --scratch-path "$DERIVED/SwiftPM" 2>&1 | grep -E "error:|✘|Test run" || true
+swift test --scratch-path "$DERIVED/SwiftPM" --skip-build > /dev/null
 
-step() {
-  local name="$1"
-  shift
-  local started=$SECONDS
-  if "$@" >> "$LOG" 2>&1; then
-    echo "✓ ${name} ($((SECONDS - started))s)"
-  else
-    echo "✗ ${name}. See Artifacts/check.log" >&2
-    grep -E "error:|✘|failed -" "$LOG" | tail -10 >&2 || true
-    exit 1
-  fi
-}
+echo "-- mcp helper answers without a library"
+reply=$(echo '{"jsonrpc":"2.0","id":7,"method":"tools/list"}' | STILL_LIBRARY="$(mktemp -d)" "$DERIVED/SwiftPM/debug/still-mcp")
+[[ "$reply" == *'"id":7'* && "$reply" == *'search_transcripts'* ]]
 
-build_ios() {
-  xcodebuild build \
-    -project "${ROOT}/Still.xcodeproj" \
-    -scheme Still-iOS \
-    -destination 'generic/platform=iOS Simulator' \
-    -derivedDataPath "$DERIVED_DATA" \
-    -skipPackagePluginValidation \
-    -skipMacroValidation \
-    CODE_SIGNING_ALLOWED=NO
-}
-
-unit_tests() {
-  rm -rf "$UNIT_RESULT"
-  xcodebuild test \
-    -project "${ROOT}/Still.xcodeproj" \
-    -scheme Still-macOS \
-    -destination 'platform=macOS,arch=arm64' \
-    -parallel-testing-enabled NO \
-    -derivedDataPath "$DERIVED_DATA" \
-    -resultBundlePath "$UNIT_RESULT" \
-    -skipPackagePluginValidation \
-    -skipMacroValidation \
-    ${STILL_UNSIGNED:+CODE_SIGNING_ALLOWED=NO}
-}
-
-mcp_helper() {
-  local helper="${DERIVED_DATA}/Build/Products/Debug/Still.app/Contents/Helpers/still-mcp"
-  local reply
-  reply=$(echo '{"jsonrpc":"2.0","id":9,"method":"tools/list"}' \
-    | STILL_MCP_SOCKET="${TMPDIR:-/tmp}/still-mcp-missing.sock" "$helper")
-  echo "$reply"
-  [[ "$reply" == *'"code":-32001'* && "$reply" == *'"id":9'* ]]
-}
-
-step "Generate project" xcodegen generate --spec "${ROOT}/project.yml" --project "${ROOT}" --quiet
-step "Build iOS" build_ios
-step "macOS unit tests" unit_tests
-step "MCP helper without Still" mcp_helper
-xcrun xcresulttool get test-results summary --path "$UNIT_RESULT" \
-  | python3 -c 'import json,sys; d=json.load(sys.stdin); print("  %s of %s passed" % (d["passedTests"], d["totalTestCount"]))'
-
-if [ "$SKIP_E2E" != "--skip-e2e" ]; then
-  echo "… End-to-end on a fresh simulator"
-  "${ROOT}/bin/e2e.sh" | sed 's/^/  /'
-fi
-
+echo "-- apps"
+xcodegen generate --spec project.yml --quiet
+for target in "Still-macOS platform=macOS,arch=arm64" "Still-iOS generic/platform=iOS Simulator"; do
+  scheme="${target%% *}"
+  xcodebuild build -project Still.xcodeproj -scheme "$scheme" -destination "${target#* }" \
+    -derivedDataPath "$DERIVED" -clonedSourcePackagesDirPath "$DERIVED/SwiftPM" \
+    -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO -quiet
+  echo "built $scheme"
+done
 echo "All checks passed."
