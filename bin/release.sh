@@ -60,6 +60,9 @@ release_mac() {
   local version="$1" tag="v$1"
   [[ -z "$(git -C "$ROOT" status --porcelain)" ]] || { echo "!! commit your changes first: the release is tagged on HEAD"; exit 1; }
   git -C "$ROOT" fetch --tags --quiet
+  local commit
+  commit="$(git -C "$ROOT" rev-parse HEAD)"
+  [[ -n "$(git -C "$ROOT" branch -r --contains "$commit")" ]] || { echo "!! push $commit first: the release is tagged on GitHub"; exit 1; }
   ! git -C "$ROOT" rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "!! tag $tag exists"; exit 1; }
   read_api_key
   archive Still-macOS "generic/platform=macOS" "$version"
@@ -91,10 +94,9 @@ release_mac() {
   ditto -c -k "$DSYMS/Still-macOS-$version-$BUILD_NUMBER" "$WORK/Still-$version-dSYMs.zip"
 
   echo "-- GitHub release $tag"
-  git -C "$ROOT" tag "$tag"
-  git -C "$ROOT" push origin "$tag"
-  gh release create "$tag" --repo "$REPO" --title "Still $version" --generate-notes \
+  gh release create "$tag" --repo "$REPO" --target "$commit" --title "Still $version" --generate-notes \
     "$dmg" "$WORK/Still.dmg" "$WORK/feed/appcast.xml" "$WORK/Still-$version-dSYMs.zip"
+  git -C "$ROOT" fetch --tags --quiet
   echo "-- released: https://github.com/$REPO/releases/tag/$tag"
 }
 
