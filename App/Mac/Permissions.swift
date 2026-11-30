@@ -4,7 +4,6 @@ import CoreAudio
 import Observation
 import StillCapture
 
-/// The three macOS permissions Still needs before it can record a call and name who is speaking.
 @MainActor
 @Observable
 final class Permissions {
@@ -87,7 +86,6 @@ final class Permissions {
         NSWorkspace.shared.open(url)
     }
 
-    // macOS has no public call to read the system-audio permission, so ask the TCC service directly.
     private static func audioCaptureStatus() -> Status {
         typealias Preflight = @convention(c) (CFString, CFDictionary?) -> Int
         guard let handle = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW),
@@ -101,7 +99,6 @@ final class Permissions {
         }
     }
 
-    // Creating a tap is what makes macOS show the system-audio prompt.
     private static func promptForAudioCapture() {
         let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
         description.isPrivate = true

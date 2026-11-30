@@ -1,3 +1,4 @@
+@preconcurrency import AVFoundation
 import Foundation
 import Testing
 @testable import StillCapture
@@ -30,5 +31,38 @@ import Testing
         let names = MeetCaptionLayout.nameBlocks(lines: [1, 1, 1, 1, 1], heights: [0, 0, 0, 0, 0])
 
         #expect(names == [false, true, false, true, false])
+    }
+}
+
+@Suite struct MicrophoneRecorderTests {
+    @Test @MainActor func recordsBuffersThatTheEngineDeliversOffTheMainThread() async throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "still-\(UUID().uuidString).caf")
+        let recorder = MicrophoneRecorder()
+        let engine = recorder.engine
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+        let player = AVAudioPlayerNode()
+        engine.attach(player)
+        engine.connect(player, to: engine.mainMixerNode, format: format)
+        try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4_096)
+        let tone = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 48_000))
+        tone.frameLength = 48_000
+        for frame in 0..<Int(tone.frameLength) {
+            tone.floatChannelData![0][frame] = sin(Float(frame) * 0.05) * 0.5
+        }
+
+        try recorder.start(writingTo: url, tapping: player)
+        player.scheduleBuffer(tone, completionHandler: nil)
+        player.play()
+        await withCheckedContinuation { done in
+            DispatchQueue(label: "render").async {
+                let output = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: 4_096)!
+                for _ in 0..<12 { _ = try? engine.renderOffline(4_096, to: output) }
+                done.resume()
+            }
+        }
+        try await Task.sleep(for: .milliseconds(300))
+
+        #expect(recorder.stop() != nil)
+        #expect(try AVAudioFile(forReading: url).length > 8_000)
     }
 }

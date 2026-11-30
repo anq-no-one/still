@@ -76,10 +76,6 @@ public struct Library: Sendable {
         }
     }
 
-    /// Closes recordings an interrupted app left open, so they get transcribed instead of lingering.
-    /// A recording is interrupted when it has no end time and none of its files changed for `quietFor` seconds
-    /// (a recording still being written by another Still keeps touching them). Only recordings whose audio
-    /// `canRead` accepts are closed; the end time is the last write to any of its files.
     @discardableResult
     public func recoverInterrupted(at now: Date, quietFor: TimeInterval = 120, canRead: (URL) -> Bool) -> [String] {
         var recovered: [String] = []

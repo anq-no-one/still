@@ -1,5 +1,5 @@
 {
-  "originHash" : "101998ec379c8bbeb67c471f8d8059de50301a6d1f308aff1f8dfe8e5ea79ce6",
+  "originHash" : "4dc076647e4ffe82e2732ed4a42f35c678859eeb3899fe5a0ab9738c8de01576",
   "pins" : [
     {
       "identity" : "fluidaudio",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "84f3724aa6fd7b53cb90360270acdf0276665fb4",
         "version" : "0.18.5"
+      }
+    },
+    {
+      "identity" : "sentry-apple-binaries",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/getsentry/sentry-apple-binaries",
+      "state" : {
+        "revision" : "9c878c9f292022e8f06890890e367572046216f6",
+        "version" : "9.36.0"
       }
     },
     {

@@ -24,7 +24,6 @@ public final class AudioTrackWriter: @unchecked Sendable {
         self.converter = converter
         file = try AVAudioFile(
             forWriting: url,
-            // Uncompressed on purpose: compressed audio is unreadable unless the file is closed, so a crash would lose the call.
             settings: [
                 AVFormatIDKey: kAudioFormatLinearPCM,
                 AVSampleRateKey: Self.sampleRate,
