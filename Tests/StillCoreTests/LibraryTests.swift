@@ -74,4 +74,27 @@ import Testing
     @Test func generatedIDsAreValid() {
         #expect(Library.isValid(Meeting.makeID(startedAt: start, app: "Microsoft Teams")))
     }
+
+    @Test func closesQuietInterruptedRecordingsOnly() throws {
+        for id in ["quiet", "live", "unreadable"] {
+            try library.create(Meeting(id: id, title: "Sync", app: "Teams", startedAt: start, recordedOn: "mac",
+                                       tracks: [Track(role: .me, file: "me.caf", startOffset: 0)]))
+            try Data([1]).write(to: library.root.appending(path: "\(id)/me.caf"))
+        }
+        let written = start.addingTimeInterval(600)
+        for id in ["quiet", "unreadable"] {
+            try FileManager.default.setAttributes([.modificationDate: written], ofItemAtPath: library.root.appending(path: "\(id)/me.caf").path)
+            try FileManager.default.setAttributes([.modificationDate: written], ofItemAtPath: library.root.appending(path: "\(id)/meeting.json").path)
+        }
+        let now = written.addingTimeInterval(300)
+        try FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: library.root.appending(path: "live/me.caf").path)
+        try FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: library.root.appending(path: "live/meeting.json").path)
+
+        let recovered = library.recoverInterrupted(at: now) { $0.path.contains("/quiet/") || $0.path.contains("/live/") }
+
+        #expect(recovered == ["quiet"])
+        #expect(try library.meeting("quiet").endedAt == written)
+        #expect(try library.meeting("live").endedAt == nil)
+        #expect(try library.meeting("unreadable").endedAt == nil)
+    }
 }

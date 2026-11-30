@@ -27,6 +27,7 @@ final class CallRecorder {
     private var detector = CallDetector()
     private var poll: Task<Void, Never>?
     private var session: Session?
+    private var starting = false
     var onMeetingFinished: (() -> Void)?
 
     init(library: Library) {
@@ -85,7 +86,12 @@ final class CallRecorder {
     }
 
     private func begin(_ app: CallApp) async {
+        guard session == nil, !starting else { return }
+        starting = true
+        defer { starting = false }
+        Diagnostics.record(.startRequested)
         guard await MicrophoneRecorder.requestAccess() else {
+            Diagnostics.record(.microphoneDenied)
             lastError = "Still has no access to the microphone."
             return
         }
@@ -94,18 +100,23 @@ final class CallRecorder {
             self.session = session
             state = .recording(app: app.name, since: session.meeting.startedAt)
             lastError = nil
+            Diagnostics.record(.recordingStarted)
         } catch {
+            Diagnostics.record(.startFailed, errorCode: (error as NSError).code)
             lastError = "Recording did not start: \(error)"
         }
     }
 
     private func end() async {
         guard let session else { return }
+        Diagnostics.record(.stopRequested)
         self.session = nil
         state = .idle
         do {
             try session.finish()
+            Diagnostics.record(.recordingSaved)
         } catch {
+            Diagnostics.record(.saveFailed, errorCode: (error as NSError).code)
             lastError = "The recording was not saved: \(error)"
         }
         onMeetingFinished?()
@@ -141,20 +152,34 @@ private final class Session {
         cues = try library.cueWriter(for: meeting.id)
 
         let me = Track(role: .me, file: "me.caf", startOffset: 0)
+        Diagnostics.record(.microphoneStarting)
         try microphone.start(writingTo: try library.audio(of: me, in: meeting))
         meeting.tracks.append(me)
 
         if !app.bundleID.isEmpty {
             let others = Track(role: .others, file: "others.caf", startOffset: 0)
             let bundleIDs = Set(app.processBundleIDs + activity.map(\.bundleID).filter(app.owns))
+            Diagnostics.record(.systemAudioStarting)
             do {
                 try tap.start(bundleIDs: bundleIDs.sorted(), writingTo: try library.audio(of: others, in: meeting))
                 meeting.tracks.append(others)
             } catch {
-                _ = tap.stop()
+                let code: Int
+                if case CaptureError.coreAudio(_, let status) = error {
+                    code = Int(status)
+                } else {
+                    code = (error as NSError).code
+                }
+                Diagnostics.record(.systemAudioFailed, errorCode: code)
             }
         }
-        try library.save(meeting)
+        do {
+            try library.save(meeting)
+        } catch {
+            _ = microphone.stop()
+            _ = tap.stop()
+            throw error
+        }
     }
 
     func readCaptions(from report: ExtensionReport?) {

@@ -23,6 +23,7 @@ final class PhoneModel {
     private(set) var recording: Meeting?
     private(set) var error: String?
     private let microphone = MicrophoneRecorder()
+    private var starting = false
 
     init() {
         Task {
@@ -46,13 +47,15 @@ final class PhoneModel {
     }
 
     private func startRecording() async {
-        guard let library else { return }
+        guard let library, !starting else { return }
+        starting = true
+        defer { starting = false }
         guard await MicrophoneRecorder.requestAccess() else {
             error = "Allow the microphone for Still in Settings."
             return
         }
+        let session = AVAudioSession.sharedInstance()
         do {
-            let session = AVAudioSession.sharedInstance()
             try session.setCategory(.record, mode: .default)
             try session.setActive(true)
             let start = Date()
@@ -70,6 +73,7 @@ final class PhoneModel {
             recording = meeting
             error = nil
         } catch {
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
             self.error = "Recording did not start: \(error.localizedDescription)"
         }
     }

@@ -55,8 +55,7 @@ public final class ProcessTapRecorder: @unchecked Sendable {
         procID = nil
         deviceID = AudioObjectID(kAudioObjectUnknown)
         tapID = AudioObjectID(kAudioObjectUnknown)
-        let first = writer?.firstHostTime
-        writer?.close()
+        let first = writer?.close()
         writer = nil
         return first
     }

@@ -65,6 +65,7 @@ final class TranscriptionScheduler {
         }
         running = nil
         guard exit == 0 else {
+            Diagnostics.record(.transcriptionFailed, errorCode: Int(exit))
             failed.insert(meeting.id)
             status = "Transcription failed for \(meeting.title)"
             return

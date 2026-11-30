@@ -76,6 +76,29 @@ public struct Library: Sendable {
         }
     }
 
+    /// Closes recordings an interrupted app left open, so they get transcribed instead of lingering.
+    /// A recording is interrupted when it has no end time and none of its files changed for `quietFor` seconds
+    /// (a recording still being written by another Still keeps touching them). Only recordings whose audio
+    /// `canRead` accepts are closed; the end time is the last write to any of its files.
+    @discardableResult
+    public func recoverInterrupted(at now: Date, quietFor: TimeInterval = 120, canRead: (URL) -> Bool) -> [String] {
+        var recovered: [String] = []
+        for var meeting in meetings() where meeting.endedAt == nil && !meeting.tracks.isEmpty {
+            guard let urls = try? meeting.tracks.map({ try audio(of: $0, in: meeting) }),
+                  urls.allSatisfy(canRead),
+                  let folder = try? folder(for: meeting.id),
+                  let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path)
+            else { continue }
+            let written = names.compactMap { name in
+                (try? FileManager.default.attributesOfItem(atPath: folder.appending(path: name).path))?[.modificationDate] as? Date
+            }
+            guard let last = written.max(), now.timeIntervalSince(last) >= quietFor else { continue }
+            meeting.endedAt = max(last, meeting.startedAt)
+            if (try? save(meeting)) != nil { recovered.append(meeting.id) }
+        }
+        return recovered
+    }
+
     public func lease(_ id: String, to device: String, at now: Date) throws {
         try write(Lease(device: device, since: now), to: try file("lease.json", of: id))
     }

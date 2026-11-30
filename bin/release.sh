@@ -43,7 +43,8 @@ archive() {
   xcodebuild archive -project "$ROOT/Still.xcodeproj" -scheme "$scheme" -destination "$destination" \
     -archivePath "$WORK/$scheme.xcarchive" -derivedDataPath "$DERIVED" -clonedSourcePackagesDirPath "$DERIVED/SwiftPM" \
     -skipPackagePluginValidation -skipMacroValidation "${AUTH[@]}" \
-    MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" -quiet
+    MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+    STILL_SENTRY_DSN="${STILL_SENTRY_DSN:-}" -quiet
   local kept="$DSYMS/$scheme-$version-$BUILD_NUMBER"
   mkdir -p "$kept"
   cp -R "$WORK/$scheme.xcarchive/dSYMs/." "$kept/"

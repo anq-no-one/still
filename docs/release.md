@@ -21,6 +21,18 @@ Before a release, Xcode ▸ Settings ▸ Accounts has the Account Holder's Apple
 
 The update signing key is the EdDSA key in the login keychain, account `still`. Its backup is the 1Password item `Home/still - Sparkle update signing key`. On a new Mac, restore it with `generate_keys --account still -f <file>`. If the key is lost, installed copies can not update again.
 
+### Mac diagnostics
+
+Set `STILL_SENTRY_DSN` to the public HTTPS DSN for the Still macOS Sentry project when running `bin/release.sh mac <version>`. Without a DSN the app only writes local logs. With a DSN, users can opt in under Settings ▸ Diagnostics. Still sends crash stacks on the next launch, recording-stage breadcrumbs and error codes, and recording success and failure counts. These diagnostics include app build and system information. Sentry adds a random installation identifier to counts. Meeting audio, captions, titles, and transcripts stay in the meeting library.
+
+Upload the matching `Still.app.dSYM` from that release's dSYM archive to the same Sentry project using `sentry-cli debug-files upload --wait --org <org> --project <project> <path-to-Still.app.dSYM>`. Authenticate the CLI separately from the app DSN. The release's dSYM also works for local symbolication. [Sentry macOS symbol upload guide](https://docs.sentry.io/platforms/apple/guides/macos/dsym/)
+
+To inspect recording logs on the Mac, run:
+
+```sh
+log show --last 1h --predicate 'subsystem == "com.andrii.still" AND category == "recording"'
+```
+
 ## iPhone: TestFlight
 
 ```sh

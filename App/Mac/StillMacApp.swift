@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import ServiceManagement
 import StillCapture
 import StillCore
@@ -8,15 +9,22 @@ import SwiftUI
 struct StillMacApp: App {
     @State private var model = AppModel()
     @State private var updates = Updates()
+    @State private var permissions = Permissions()
 
     var body: some Scene {
         MenuBarExtra {
-            MenuContent(model: model, updates: updates)
+            MenuContent(model: model, updates: updates, permissions: permissions)
         } label: {
             Image(systemName: model.recorder?.isRecording == true ? "record.circle.fill" : "waveform")
                 .accessibilityLabel(model.recorder?.isRecording == true ? "Still is recording" : "Still")
         }
         .menuBarExtraStyle(.menu)
+
+        Window("Set Up Still", id: "setup") {
+            OnboardingView(permissions: permissions)
+        }
+        .windowResizability(.contentSize)
+        .defaultLaunchBehavior(permissions.allGranted ? .suppressed : .presented)
 
         Settings {
             SettingsView(model: model, updates: updates)
@@ -32,11 +40,16 @@ final class AppModel {
     private(set) var scheduler: TranscriptionScheduler?
 
     init() {
+        Diagnostics.start()
         Task { await start() }
     }
 
     private func start() async {
         let library = await LibraryAccess.open()
+        library.recoverInterrupted(at: Date()) { url in
+            guard let file = try? AVAudioFile(forReading: url) else { return false }
+            return file.length > 0
+        }
         let recorder = CallRecorder(library: library)
         let scheduler = TranscriptionScheduler(library: library) { [weak recorder] in recorder?.isRecording ?? false }
         recorder.onMeetingFinished = { [weak scheduler] in scheduler?.poke() }
@@ -67,8 +80,16 @@ final class AppModel {
 struct MenuContent: View {
     let model: AppModel
     let updates: Updates
+    let permissions: Permissions
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
+        if !permissions.allGranted {
+            Button("Finish Setup…") {
+                NSApp.activate()
+                openWindow(id: "setup")
+            }
+        }
         if let recorder = model.recorder {
             switch recorder.state {
             case .idle:
@@ -106,6 +127,7 @@ struct SettingsView: View {
     @Bindable var updates: Updates
     @State private var trusted = Accessibility.isTrusted
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var shareDiagnostics = Diagnostics.sharingEnabled
 
     private var helpers: URL { Bundle.main.bundleURL.appending(path: "Contents/Helpers") }
     private var mcpCommand: String { "claude mcp add still -- \"\(helpers.appending(path: "still-mcp").path)\"" }
@@ -146,6 +168,17 @@ struct SettingsView: View {
                 Toggle("Install Updates Automatically", isOn: $updates.installsAutomatically)
                     .disabled(!updates.checksAutomatically)
                 Button("Check Now") { updates.checkNow() }
+            }
+
+            if Diagnostics.canShare {
+                Section("Diagnostics") {
+                    Toggle("Share Crash Reports and Diagnostics", isOn: $shareDiagnostics)
+                        .onChange(of: shareDiagnostics) { _, enabled in
+                            Diagnostics.sharingEnabled = enabled
+                        }
+                    Text("Send crashes, recording stages and counts, build and system information, and a random installation identifier to Sentry. Meeting content stays private.")
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section("AI Assistants (MCP)") {

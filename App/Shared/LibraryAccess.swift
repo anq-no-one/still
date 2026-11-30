@@ -4,7 +4,8 @@ import StillCore
 enum LibraryAccess {
     static func open() async -> Library {
         let root = await Task.detached(priority: .utility) {
-            if let container = FileManager.default.url(forUbiquityContainerIdentifier: LibraryLocation.containerID) {
+            if ProcessInfo.processInfo.environment["STILL_LIBRARY"]?.isEmpty != false,
+               let container = FileManager.default.url(forUbiquityContainerIdentifier: LibraryLocation.containerID) {
                 return LibraryLocation.inside(container)
             }
             return LibraryLocation.resolve()
