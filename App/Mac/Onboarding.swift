@@ -48,15 +48,8 @@ struct OnboardingView: View {
             Spacer()
             switch status {
             case .granted:
-                if kind == .systemAudio {
-                    VStack(alignment: .trailing, spacing: 6) {
-                        Label("Verified", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                        Button("Check Again") { Task { await permissions.request(kind) } }
-                            .accessibilityLabel("Check Call Audio Again")
-                    }
-                } else {
-                    Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                }
+                Label(kind == .systemAudio ? "Verified" : "Allowed", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
             case .notAsked:
                 Button("Allow") { Task { await permissions.request(kind) } }
                     .accessibilityLabel("Allow \(kind.title)")
