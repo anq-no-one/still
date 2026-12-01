@@ -10,4 +10,4 @@ Date: 2026-11-30
 
 **The microphone tap closure is `@Sendable`.** AVFoundation calls it on its own queue. Without `@Sendable`, Swift 6 makes the closure part of the main actor, and the first audio buffer stops the app.
 
-**The system-audio permission is read through the private `TCCAccessPreflight`.** macOS has no public call that reads it. To show the prompt, Still creates a tap and destroys it at once.
+The permission check moved to [ADR 3](0003-check-call-audio-with-a-process-tap.md).
