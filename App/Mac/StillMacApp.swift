@@ -24,7 +24,7 @@ struct StillMacApp: App {
             OnboardingView(permissions: permissions)
         }
         .windowResizability(.contentSize)
-        .defaultLaunchBehavior(permissions.allGranted ? .suppressed : .presented)
+        .defaultLaunchBehavior(permissions.needsSetup ? .presented : .suppressed)
 
         Settings {
             SettingsView(model: model, updates: updates)
@@ -84,11 +84,9 @@ struct MenuContent: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        if !permissions.allGranted {
-            Button("Finish Setup…") {
-                NSApp.activate()
-                openWindow(id: "setup")
-            }
+        Button(permissions.needsSetup ? "Finish Setup…" : "Permissions…") {
+            NSApp.activate()
+            openWindow(id: "setup")
         }
         if let recorder = model.recorder {
             switch recorder.state {

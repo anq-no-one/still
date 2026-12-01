@@ -20,19 +20,25 @@ public final class ProcessTapRecorder: @unchecked Sendable {
         description.muteBehavior = .unmuted
         description.name = "Still"
 
-        try check("create tap") { AudioHardwareCreateProcessTap(description, &tapID) }
+        try start(description) { input in
+            let writer = try AudioTrackWriter(url: url, input: input)
+            self.writer = writer
+            return { _, data, time, _, _ in
+                guard let buffer = AVAudioPCMBuffer(pcmFormat: input, bufferListNoCopy: data, deallocator: nil) else { return }
+                writer.write(buffer, hostTime: time.pointee.mHostTime)
+            }
+        }
+    }
+
+    func start(_ description: CATapDescription, makeIOProc: (AVAudioFormat) throws -> AudioDeviceIOBlock) throws {
         do {
+            try check("create tap") { AudioHardwareCreateProcessTap(description, &tapID) }
             try makeDevice(tapUID: description.uuid.uuidString)
             var format = try tapFormat()
             guard let input = AVAudioFormat(streamDescription: &format) else { throw CaptureError.unsupportedFormat }
-            let writer = try AudioTrackWriter(url: url, input: input)
-            self.writer = writer
-
+            let ioProc = try makeIOProc(input)
             try check("create io proc") {
-                AudioDeviceCreateIOProcIDWithBlock(&procID, deviceID, queue) { _, data, time, _, _ in
-                    guard let buffer = AVAudioPCMBuffer(pcmFormat: input, bufferListNoCopy: data, deallocator: nil) else { return }
-                    writer.write(buffer, hostTime: time.pointee.mHostTime)
-                }
+                AudioDeviceCreateIOProcIDWithBlock(&procID, deviceID, queue, ioProc)
             }
             try check("start device") { AudioDeviceStart(deviceID, procID) }
         } catch {
