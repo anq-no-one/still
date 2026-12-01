@@ -97,4 +97,28 @@ import Testing
         #expect(try library.meeting("live").endedAt == nil)
         #expect(try library.meeting("unreadable").endedAt == nil)
     }
+
+    @Test func closesUnreadableRecordingsAsLostOnceStale() throws {
+        let meeting = Meeting(id: "lost", title: "Sync", app: "Teams", startedAt: start, recordedOn: "mac",
+                              tracks: [Track(role: .me, file: "me.caf", startOffset: 0)])
+        try library.create(meeting)
+        try Data([1]).write(to: library.root.appending(path: "lost/me.caf"))
+        for name in ["me.caf", "meeting.json"] {
+            try FileManager.default.setAttributes([.modificationDate: start], ofItemAtPath: library.root.appending(path: "lost/\(name)").path)
+        }
+
+        let early = library.recoverInterrupted(at: start.addingTimeInterval(Library.staleLease - 1)) { _ in false }
+        let late = library.recoverInterrupted(at: start.addingTimeInterval(Library.staleLease)) { _ in false }
+
+        #expect(early.isEmpty)
+        #expect(late == ["lost"])
+        #expect(try library.meeting("lost").audioLost)
+        #expect(try library.meeting("lost").endedAt == start)
+        #expect(library.untranscribed(by: "mac", at: start.addingTimeInterval(Library.staleLease)).isEmpty)
+    }
+
+    @Test func manualRecordingsAreNotTitledCallCall() {
+        #expect(CallApp.manual.meetingTitle(at: start).hasPrefix("Call, "))
+        #expect(CallApp.teams.meetingTitle(at: start).hasPrefix("Microsoft Teams call, "))
+    }
 }

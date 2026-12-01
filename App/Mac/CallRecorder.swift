@@ -51,7 +51,7 @@ final class CallRecorder {
 
     func startManually() {
         guard session == nil else { return }
-        let app = detector.activeCalls.first ?? CallApp(bundleID: "", name: "Call")
+        let app = detector.activeCalls.first ?? .manual
         Task { await begin(app) }
     }
 
@@ -142,7 +142,7 @@ private final class Session {
         let start = Date()
         meeting = Meeting(
             id: Meeting.makeID(startedAt: start, app: app.name),
-            title: Self.title(for: app, at: start),
+            title: app.meetingTitle(at: start),
             app: app.name,
             startedAt: start,
             recordedOn: LibraryAccess.deviceName,
@@ -236,9 +236,5 @@ private final class Session {
 
     private func elapsed(_ hostTime: UInt64) -> TimeInterval {
         AVAudioTime.seconds(forHostTime: hostTime) - AVAudioTime.seconds(forHostTime: startHostTime)
-    }
-
-    private static func title(for app: CallApp, at date: Date) -> String {
-        "\(app.name) call, \(date.formatted(date: .abbreviated, time: .shortened))"
     }
 }

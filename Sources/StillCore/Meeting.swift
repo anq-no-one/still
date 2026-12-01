@@ -9,6 +9,7 @@ public struct Meeting: Codable, Sendable, Identifiable, Equatable {
     public var recordedOn: String
     public var tracks: [Track]
     public var ownerName: String?
+    private var lostAudio: Bool?
 
     public init(
         id: String,
@@ -28,6 +29,15 @@ public struct Meeting: Codable, Sendable, Identifiable, Equatable {
         self.recordedOn = recordedOn
         self.tracks = tracks
         self.ownerName = ownerName
+    }
+
+    public var audioLost: Bool {
+        lostAudio ?? false
+    }
+
+    public mutating func close(at end: Date, audioReadable: Bool) {
+        endedAt = max(end, startedAt)
+        lostAudio = audioReadable ? nil : true
     }
 
     public var duration: TimeInterval? {

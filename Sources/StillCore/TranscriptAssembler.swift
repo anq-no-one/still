@@ -67,13 +67,13 @@ public struct TranscriptAssembler: Sendable {
                 let gap = word.start - last.end
                 let endsSentence = last.text.last.map { ".?!…".contains($0) } ?? false
                 if gap > phraseGap
-                    || voice != currentVoice
+                    || (voice != nil && currentVoice != nil && voice != currentVoice)
                     || (endsSentence && gap > sentenceGap)
                     || word.end - first.start > longestPhrase {
                     close()
                 }
             }
-            if current.isEmpty { currentVoice = voice }
+            if current.isEmpty || currentVoice == nil { currentVoice = voice }
             current.append(word)
         }
         close()

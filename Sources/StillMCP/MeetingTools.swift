@@ -72,7 +72,7 @@ struct MeetingTools: Sendable {
                     meeting.title,
                     meeting.app,
                     meeting.duration.map { "\(Int($0 / 60)) min" } ?? "recording",
-                    transcript.map { "speakers: \($0.speakers.joined(separator: ", "))" } ?? "not transcribed yet",
+                    transcript.map { "speakers: \($0.speakers.joined(separator: ", "))" } ?? (meeting.audioLost ? "audio lost" : "not transcribed yet"),
                 ].joined(separator: " | ")
             }
         return rows.isEmpty ? "No meetings." : rows.joined(separator: "\n")
@@ -81,6 +81,9 @@ struct MeetingTools: Sendable {
     private func transcript(_ id: String) -> JSON {
         guard Library.isValid(id), let meeting = try? library.meeting(id) else { return failure("No meeting with ID \(id).") }
         guard let markdown = library.markdown(of: meeting.id) else {
+            if meeting.audioLost {
+                return text("The audio of \(meeting.title) can not be read, so Still can not transcribe it.")
+            }
             return text("\(meeting.title) is not transcribed yet. Still transcribes it when the Mac is idle.")
         }
         return text(markdown)

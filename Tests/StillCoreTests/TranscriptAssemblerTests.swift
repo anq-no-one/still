@@ -120,6 +120,16 @@ private func cue(_ name: String, _ start: Double, _ end: Double, source: Cue.Sou
         #expect(transcript.phrases.map(\.speaker) == ["Speaker 1", "Me"])
     }
 
+    @Test func wordsBetweenDiarizedTurnsStayWithTheirSpeaker() {
+        let middle = TrackRecognition(role: .others, words: words("so it is not really a bug", from: 0),
+                                      turns: [Turn(voice: 0, start: 0, end: 0.3), Turn(voice: 0, start: 2.4, end: 2.7)])
+        let leading = TrackRecognition(role: .others, words: words("um so yes", from: 0, step: 0.8),
+                                       turns: [Turn(voice: 0, start: 1.6, end: 1.9)])
+
+        #expect(assembler.transcript(of: [middle], cues: []).phrases.map(\.text) == ["so it is not really a bug"])
+        #expect(assembler.transcript(of: [leading], cues: []).phrases.map(\.speaker) == ["Speaker 1"])
+    }
+
     @Test func splitsPhrasesAtPausesAndSentenceEnds() {
         let me = TrackRecognition(role: .me, words: words("first. second", from: 0, step: 0.7) + words("third", from: 5))
         let transcript = assembler.transcript(of: [me], cues: [])
