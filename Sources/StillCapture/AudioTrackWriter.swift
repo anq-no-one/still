@@ -40,7 +40,6 @@ public final class AudioTrackWriter: @unchecked Sendable {
     public func write(_ buffer: AVAudioPCMBuffer, hostTime: UInt64) {
         lock.withLock {
             guard !closed, buffer.frameLength > 0 else { return }
-            if firstTimestamp == nil { firstTimestamp = hostTime }
             let capacity = AVAudioFrameCount(Double(buffer.frameLength) * output.sampleRate / buffer.format.sampleRate) + 32
             guard let converted = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: capacity) else { return }
             var supplied = false
@@ -54,9 +53,9 @@ public final class AudioTrackWriter: @unchecked Sendable {
                 status.pointee = .haveData
                 return buffer
             }
-            if error == nil, converted.frameLength > 0 {
-                try? file.write(from: converted)
-            }
+            guard error == nil, converted.frameLength > 0,
+                  (try? file.write(from: converted)) != nil else { return }
+            if firstTimestamp == nil { firstTimestamp = hostTime }
         }
     }
 

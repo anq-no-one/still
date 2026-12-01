@@ -28,6 +28,7 @@ final class CallRecorder {
     private var poll: Task<Void, Never>?
     private var session: Session?
     private var starting = false
+    var onRecordingWillStart: (() -> Void)?
     var onMeetingFinished: (() -> Void)?
 
     init(library: Library) {
@@ -38,6 +39,7 @@ final class CallRecorder {
     }
 
     var isRecording: Bool { session != nil }
+    var hasRecordingWork: Bool { starting || isRecording }
 
     func watch() {
         poll?.cancel()
@@ -95,6 +97,7 @@ final class CallRecorder {
             lastError = "Still has no access to the microphone."
             return
         }
+        onRecordingWillStart?()
         do {
             let session = try Session(app: app, library: library, ownerName: ownerName.isEmpty ? nil : ownerName, activity: AudioActivity.current())
             self.session = session
@@ -148,13 +151,13 @@ private final class Session {
             recordedOn: LibraryAccess.deviceName,
             ownerName: ownerName
         )
+        let me = Track(role: .me, file: "me.caf", startOffset: 0)
+        meeting.tracks = [me]
         try library.create(meeting)
         cues = try library.cueWriter(for: meeting.id)
 
-        let me = Track(role: .me, file: "me.caf", startOffset: 0)
         Diagnostics.record(.microphoneStarting)
         try microphone.start(writingTo: try library.audio(of: me, in: meeting))
-        meeting.tracks.append(me)
 
         if !app.bundleID.isEmpty {
             let others = Track(role: .others, file: "others.caf", startOffset: 0)
@@ -207,13 +210,13 @@ private final class Session {
         }
         let micStart = microphone.stop()
         let tapStart = tap.stop()
-        meeting.endedAt = Date()
-        meeting.tracks = meeting.tracks.map { track in
+        meeting.tracks = meeting.tracks.compactMap { track in
             var track = track
-            let first = track.role == .me ? micStart : tapStart
-            track.startOffset = first.map(elapsed) ?? 0
+            guard let first = track.role == .me ? micStart : tapStart else { return nil }
+            track.startOffset = elapsed(first)
             return track
         }
+        meeting.close(at: Date(), audioReadable: !meeting.tracks.isEmpty)
         try library.save(meeting)
     }
 

@@ -78,4 +78,19 @@ import Testing
         #expect(queue.waiting.isEmpty)
         #expect(!queue.canRush)
     }
+    @Test func unavailableAudioWaitsWithoutBlockingTheNextMeeting() {
+        let first = meeting("a", hoursAgo: 2)
+        let second = meeting("b", hoursAgo: 1)
+        var queue = queue(first, second)
+        queue.begin(first)
+        let retry = start.addingTimeInterval(300)
+        queue.deferCurrent(until: retry)
+
+        #expect(queue.next(on: state(), policy: policy, at: start) == .transcribe(second))
+        queue.begin(second)
+        queue.finish(second, succeeded: true)
+        #expect(queue.next(on: state(), policy: policy, at: start) == .wait("recording files are not ready"))
+        #expect(queue.next(on: state(), policy: policy, at: retry) == .transcribe(first))
+    }
+
 }

@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Observation
 import StillCapture
@@ -13,6 +14,10 @@ final class TranscriptionScheduler {
     private let policy = IdlePolicy()
     private let isRecording: () -> Bool
     private var loop: Task<Void, Never>?
+    private var process: Process?
+    private var interruptedForRecording = false
+    private var scanning = false
+    private var lastRecovery: Date?
 
     init(library: Library, isRecording: @escaping () -> Bool) {
         self.library = library
@@ -39,18 +44,42 @@ final class TranscriptionScheduler {
         poke()
     }
 
+    func recordingWillStart() {
+        guard let process, process.isRunning else { return }
+        interruptedForRecording = true
+        process.terminate()
+    }
+
     private func runNext() async {
-        guard queue.current == nil else { return }
-        let device = LibraryAccess.deviceName
-        queue.update(untranscribed: library.untranscribed(by: device, at: Date()))
+        while await runOne() {}
+    }
+
+    private func runOne() async -> Bool {
+        guard queue.current == nil, !scanning else { return false }
+        let now = Date()
+        let shouldRecover = !isRecording() && (lastRecovery.map { now.timeIntervalSince($0) >= 60 } ?? true)
+        if shouldRecover { lastRecovery = now }
+
+        scanning = true
+        let pending = await Task.detached(priority: .utility) { [library] in
+            if shouldRecover {
+                library.recoverInterrupted(at: now) { url in
+                    guard let audio = try? AVAudioFile(forReading: url) else { return false }
+                    return audio.length > 0
+                }
+            }
+            return library.untranscribed(at: now)
+        }.value
+        scanning = false
+        queue.update(untranscribed: pending)
         let meeting: Meeting
         switch queue.next(on: MachineMonitor.state(inCall: isRecording()), policy: policy) {
         case .none:
             waitReason = nil
-            return
+            return false
         case .wait(let reason):
             waitReason = reason
-            return
+            return false
         case .transcribe(let next):
             waitReason = nil
             meeting = next
@@ -58,19 +87,31 @@ final class TranscriptionScheduler {
 
         queue.begin(meeting)
         startedAt = Date()
-        let exit = await transcribe(meeting, device: device)
+        let token = UUID()
+        let exit = await transcribe(meeting, token: token)
+        process = nil
+        let interrupted = interruptedForRecording
+        interruptedForRecording = false
+        await Task.detached(priority: .utility) { [library] in
+            library.releaseTranscriptionClaim(of: meeting.id, token: token)
+        }.value
         startedAt = nil
-        if exit != 0 {
-            Diagnostics.record(.transcriptionFailed, errorCode: Int(exit))
+        if interrupted {
+            queue.deferCurrent(until: Date())
+        } else if exit == TranscriptionExit.retry {
+            queue.deferCurrent(until: Date().addingTimeInterval(300))
+        } else {
+            if exit != 0 { Diagnostics.record(.transcriptionFailed, errorCode: Int(exit)) }
+            queue.finish(meeting, succeeded: exit == 0)
         }
-        queue.finish(meeting, succeeded: exit == 0)
-        await runNext()
+        return !Task.isCancelled
     }
 
-    private func transcribe(_ meeting: Meeting, device: String) async -> Int32 {
+    private func transcribe(_ meeting: Meeting, token: UUID) async -> Int32 {
         let process = Process()
+        self.process = process
         process.executableURL = Bundle.main.bundleURL.appending(path: "Contents/Helpers/still-transcribe")
-        process.arguments = [meeting.id, "--device", device]
+        process.arguments = [meeting.id, "--claim", token.uuidString]
         process.environment = ["STILL_LIBRARY": library.root.path]
         process.qualityOfService = .utility
         return await withCheckedContinuation { continuation in

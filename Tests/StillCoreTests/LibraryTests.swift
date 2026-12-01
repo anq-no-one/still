@@ -47,23 +47,66 @@ import Testing
         _ = try finished("waiting")
         try library.save(Transcript(phrases: [Phrase(speaker: "Me", start: 0, end: 1, text: "hi")]), of: done)
 
-        #expect(library.untranscribed(by: "mac", at: start).map(\.id) == ["waiting"])
+        #expect(library.untranscribed(at: start).map(\.id) == ["waiting"])
         #expect(library.markdown(of: done.id)?.contains("**[00:00:00] Me:** hi") == true)
     }
 
     @Test func meetingInProgressIsNotPending() throws {
         try library.create(Meeting(id: "live", title: "Live", app: "Zoom", startedAt: start, recordedOn: "mac", tracks: [Track(role: .me, file: "me.m4a", startOffset: 0)]))
 
-        #expect(library.untranscribed(by: "mac", at: start).isEmpty)
+        #expect(library.untranscribed(at: start).isEmpty)
     }
 
-    @Test func anotherDevicesFreshLeaseHidesTheMeetingUntilItGoesStale() throws {
+    @Test func oneWorkerHoldsTheClaimEvenWhenBothWorkersAlreadySelectedTheMeeting() throws {
         let meeting = try finished("leased")
-        try library.lease(meeting.id, to: "other-mac", at: start)
+        let first = UUID()
+        let second = UUID()
+        #expect(library.untranscribed(at: start).map(\.id) == [meeting.id])
+        let firstClaim = try #require(try library.claimTranscription(of: meeting.id, token: first, at: start))
+        #expect(try library.claimTranscription(of: meeting.id, token: second, at: start) == nil)
+        #expect(library.untranscribed(at: start.addingTimeInterval(60)).isEmpty)
 
-        #expect(library.untranscribed(by: "mac", at: start.addingTimeInterval(60)).isEmpty)
-        #expect(library.untranscribed(by: "other-mac", at: start.addingTimeInterval(60)).map(\.id) == ["leased"])
-        #expect(library.untranscribed(by: "mac", at: start.addingTimeInterval(Library.staleLease + 1)).map(\.id) == ["leased"])
+        let later = start.addingTimeInterval(Library.staleLease + 1)
+        let secondClaim = try #require(try library.claimTranscription(of: meeting.id, token: second, at: later))
+        library.releaseTranscriptionClaim(of: meeting.id, token: first)
+        #expect(library.untranscribed(at: later).isEmpty)
+        #expect(throws: LibraryError.expiredTranscriptionClaim) {
+            try library.completeTranscription(Transcript(phrases: []), claim: firstClaim)
+        }
+
+        try library.completeTranscription(Transcript(phrases: []), claim: secondClaim)
+        library.releaseTranscriptionClaim(of: meeting.id, token: second)
+        #expect(library.transcript(of: meeting.id)?.phrases == [])
+        #expect(library.untranscribed(at: later).isEmpty)
+    }
+
+    @Test func concurrentWorkersCanAcquireOnlyOneClaim() async throws {
+        let meeting = try finished("concurrent")
+        let count = try await withThrowingTaskGroup(of: Bool.self, returning: Int.self) { group in
+            for _ in 0..<12 {
+                group.addTask { try library.claimTranscription(of: meeting.id, at: start) != nil }
+            }
+            var successful = 0
+            for try await acquired in group where acquired { successful += 1 }
+            return successful
+        }
+        #expect(count == 1)
+    }
+
+    @Test func legacyEmptyTranscriptWaitsForVerifiedAudio() throws {
+        let meeting = try finished("legacy-empty")
+        try library.save(Transcript(phrases: []), of: meeting)
+
+        #expect(library.transcript(of: meeting.id) == nil)
+        #expect(library.markdown(of: meeting.id) == nil)
+        #expect(library.untranscribed(at: start).map(\.id) == [meeting.id])
+    }
+
+    @Test func lostAudioHasItsOwnStatus() {
+        var meeting = Meeting(id: "lost", title: "Test", app: "In person", startedAt: start, recordedOn: "phone")
+        #expect(MeetingStatus(meeting: meeting, transcript: nil) == .recording)
+        meeting.close(at: start, audioReadable: false)
+        #expect(MeetingStatus(meeting: meeting, transcript: nil) == .audioLost)
     }
 
     @Test func rejectsIDsThatLeaveTheLibrary() {
@@ -114,11 +157,58 @@ import Testing
         #expect(late == ["lost"])
         #expect(try library.meeting("lost").audioLost)
         #expect(try library.meeting("lost").endedAt == start)
-        #expect(library.untranscribed(by: "mac", at: start.addingTimeInterval(Library.staleLease)).isEmpty)
+        #expect(library.untranscribed(at: start.addingTimeInterval(Library.staleLease)).isEmpty)
     }
 
     @Test func manualRecordingsAreNotTitledCallCall() {
         #expect(CallApp.manual.meetingTitle(at: start).hasPrefix("Call, "))
         #expect(CallApp.teams.meetingTitle(at: start).hasPrefix("Microsoft Teams call, "))
     }
+    @Test func recoversAudioWhenRecordingStoppedBeforeRegisteringItsTracks() throws {
+        let meeting = Meeting(id: "interrupted-start", title: "Call", app: "Zoom", startedAt: start, recordedOn: "mac")
+        try library.create(meeting)
+        let audio = library.root.appending(path: "interrupted-start/me.caf")
+        try Data([1]).write(to: audio)
+        for file in [audio, library.root.appending(path: "interrupted-start/meeting.json")] {
+            try FileManager.default.setAttributes([.modificationDate: start], ofItemAtPath: file.path)
+        }
+
+        #expect(library.recoverInterrupted(at: start.addingTimeInterval(30)) { $0 == audio }.isEmpty)
+        let recovered = library.recoverInterrupted(at: start.addingTimeInterval(180)) { $0.standardizedFileURL == audio.standardizedFileURL }
+
+        #expect(recovered == [meeting.id])
+        #expect(try library.meeting(meeting.id).tracks == [Track(role: .me, file: "me.caf", startOffset: 0)])
+    }
+
+    @Test func keepsReadableTracksWhenASecondTrackRemainsUnavailable() throws {
+        let mic = Track(role: .me, file: "me.caf", startOffset: 0)
+        let remote = Track(role: .others, file: "others.caf", startOffset: 0)
+        let meeting = Meeting(id: "partial", title: "Call", app: "Zoom", startedAt: start, recordedOn: "mac", tracks: [mic, remote])
+        try library.create(meeting)
+        let audio = try library.audio(of: mic, in: meeting)
+        try Data([1]).write(to: audio)
+        for file in [audio, library.root.appending(path: "partial/meeting.json")] {
+            try FileManager.default.setAttributes([.modificationDate: start], ofItemAtPath: file.path)
+        }
+
+        #expect(library.recoverInterrupted(at: start.addingTimeInterval(180)) { $0 == audio }.isEmpty)
+        let recovered = library.recoverInterrupted(at: start.addingTimeInterval(Library.staleLease)) { $0 == audio }
+
+        #expect(recovered == [meeting.id])
+        let closed = try library.meeting(meeting.id)
+        #expect(closed.tracks == [mic])
+        #expect(!closed.audioLost)
+        #expect(library.untranscribed(at: start).map(\.id) == [meeting.id])
+    }
+
+    @Test func canonicalTranscriptIsReadableWhenMarkdownExportFails() throws {
+        let meeting = try finished("no-export")
+        let path = library.root.appending(path: "no-export/transcript.md")
+        try FileManager.default.createDirectory(at: path, withIntermediateDirectories: false)
+        let transcript = Transcript(phrases: [Phrase(speaker: "Me", start: 0, end: 1, text: "hello")])
+
+        #expect((try? library.save(transcript, of: meeting)) != nil)
+        #expect(library.markdown(of: meeting.id) == transcript.markdown(for: meeting))
+    }
+
 }
