@@ -41,20 +41,21 @@ public struct SpeakerNaming: Sendable {
 
     public func name(for span: Span, cues: [Cue]) -> String? {
         guard span.duration > 0 else { return nil }
-        return overlapByName(cues, with: [span])
-            .first { $0.value / span.duration >= phraseShare }?
-            .key
+        return strongestName(overlapByName(cues, with: [span]), minimum: phraseShare * span.duration)
     }
 
     public func voiceNames(_ voices: [Int: [Span]], cues: [Cue]) -> [Int: String] {
         voices.compactMapValues { spans in
             let overlaps = overlapByName(cues, with: spans)
-            let covered = overlaps.values.reduce(0, +)
-            guard let best = overlaps.max(by: { $0.value < $1.value }), covered > 0,
-                  best.value / covered >= voiceShare
-            else { return nil }
-            return best.key
+            return strongestName(overlaps, minimum: voiceShare * overlaps.values.reduce(0, +))
         }
+    }
+
+    private func strongestName(_ overlaps: [String: TimeInterval], minimum: TimeInterval) -> String? {
+        guard let best = overlaps.max(by: { $0.value < $1.value }), best.value >= minimum,
+              !overlaps.contains(where: { $0.key != best.key && abs($0.value - best.value) < 0.000_001 })
+        else { return nil }
+        return best.key
     }
 
     private func shifted(_ cue: Cue) -> Span {

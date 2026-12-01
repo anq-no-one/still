@@ -23,6 +23,7 @@ let package = Package(
         .executableTarget(name: "still-transcribe", dependencies: ["StillEngine"]),
         .executableTarget(name: "still-mcp", dependencies: ["StillMCP"]),
         .testTarget(name: "StillCoreTests", dependencies: ["StillCore"]),
+        .testTarget(name: "StillEngineTests", dependencies: ["StillEngine", "StillCore"]),
         .testTarget(name: "StillMCPTests", dependencies: ["StillMCP"]),
         .testTarget(name: "StillCaptureTests", dependencies: ["StillCapture"]),
     ]
