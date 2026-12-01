@@ -17,7 +17,8 @@ public struct CaptionTracker: Sendable {
         var speaker: String
         var text: String
         let first: TimeInterval
-        var last: TimeInterval
+        var lastChange: TimeInterval
+        var lastSeen: TimeInterval
     }
 
     public let source: Cue.Source
@@ -38,18 +39,19 @@ public struct CaptionTracker: Sendable {
                 if entry.text != row.text || entry.speaker != row.speaker {
                     entry.text = row.text
                     entry.speaker = row.speaker
-                    entry.last = now
+                    entry.lastChange = now
                 }
+                entry.lastSeen = now
                 open[row.id] = entry
             } else {
-                open[row.id] = Open(speaker: row.speaker, text: row.text, first: now, last: now)
+                open[row.id] = Open(speaker: row.speaker, text: row.text, first: now, lastChange: now, lastSeen: now)
                 order.append(row.id)
             }
         }
 
         let shown = Set(visible.map(\.id))
         let settleAfter = settleAfter
-        return close { id, entry in !shown.contains(id) || now - entry.last >= settleAfter }
+        return close { id, entry in !shown.contains(id) || now - entry.lastChange >= settleAfter }
     }
 
     public mutating func finish() -> [Cue] {
@@ -59,7 +61,7 @@ public struct CaptionTracker: Sendable {
     private mutating func close(where shouldClose: (String, Open) -> Bool) -> [Cue] {
         let closing = order.filter { id in open[id].map { shouldClose(id, $0) } ?? false }
         let cues = closing.compactMap { id in
-            open[id].map { Cue(name: $0.speaker, start: $0.first, end: $0.last, text: $0.text, source: source) }
+            open[id].map { Cue(name: $0.speaker, start: $0.first, end: max($0.lastChange, min($0.lastSeen, $0.first + 1)), text: $0.text, source: source) }
         }
         for id in closing {
             open[id] = nil

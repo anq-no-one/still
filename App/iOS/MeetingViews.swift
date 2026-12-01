@@ -4,6 +4,7 @@ import SwiftUI
 struct TranscriptView: View {
     let meeting: Meeting
     let transcript: Transcript?
+    let status: MeetingStatus
 
     var body: some View {
         List {
@@ -29,7 +30,7 @@ struct TranscriptView: View {
                 }
             } else {
                 Section {
-                    Text("Not transcribed yet. A Mac with Still transcribes it when it is idle.")
+                    Text(status.detail)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -40,15 +41,36 @@ struct TranscriptView: View {
 
 struct MeetingRow: View {
     let meeting: Meeting
-    let transcribed: Bool
+    let status: MeetingStatus
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(meeting.title)
-            Text("\(meeting.startedAt.formatted(date: .abbreviated, time: .shortened)) · \(transcribed ? "Transcribed" : "Waiting for transcription")")
+            Text("\(meeting.startedAt.formatted(date: .abbreviated, time: .shortened)) · \(status.label)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+
+private extension MeetingStatus {
+    var label: String {
+        switch self {
+        case .audioLost: "Audio lost"
+        case .recording: "Recording"
+        case .transcribed: "Transcribed"
+        case .waiting: "Waiting for transcription"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .audioLost: "Still could not read the audio for this meeting."
+        case .recording: "This meeting is still recording."
+        case .waiting: "A Mac with Still transcribes this meeting when it is idle."
+        case .transcribed: label
+        }
     }
 }

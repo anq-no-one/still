@@ -14,16 +14,18 @@ enum LibraryAccess {
         return Library(root: root)
     }
 
-    static func downloadPlaceholders(in library: Library) {
+    #if os(iOS)
+    static func downloadMeetingMetadata(in library: Library) {
         let manager = FileManager.default
         guard let walker = manager.enumerator(at: library.root, includingPropertiesForKeys: nil, options: []) else { return }
-        for case let url as URL in walker {
-            let name = url.lastPathComponent
-            guard name.hasPrefix("."), name.hasSuffix(".icloud") else { continue }
-            let original = url.deletingLastPathComponent().appending(path: String(name.dropFirst().dropLast(".icloud".count)))
+        let placeholders = Set([".meeting.json.icloud", ".transcript.json.icloud"])
+        for case let url as URL in walker where placeholders.contains(url.lastPathComponent) {
+            let name = url.lastPathComponent.dropFirst().dropLast(".icloud".count)
+            let original = url.deletingLastPathComponent().appending(path: String(name))
             try? manager.startDownloadingUbiquitousItem(at: original)
         }
     }
+    #endif
 
     static var deviceName: String {
         #if os(macOS)

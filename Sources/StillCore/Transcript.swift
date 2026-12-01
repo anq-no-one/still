@@ -60,9 +60,15 @@ public struct Phrase: Codable, Sendable, Equatable {
 
 public struct Transcript: Codable, Sendable, Equatable {
     public let phrases: [Phrase]
+    let verifiedInputs: Bool?
 
     public init(phrases: [Phrase]) {
+        self.init(phrases: phrases, verifiedInputs: nil)
+    }
+
+    init(phrases: [Phrase], verifiedInputs: Bool?) {
         self.phrases = phrases
+        self.verifiedInputs = verifiedInputs
     }
 
     public var speakers: [String] {

@@ -36,4 +36,15 @@ import Testing
 
         #expect(tracker.finish().isEmpty)
     }
+    @Test func unchangedCaptionNamesTheSpeakerInTheTranscript() {
+        var tracker = CaptionTracker(source: .meetCaptions)
+        let row = CaptionRow(id: "1", speaker: "Anna", text: "Hello")
+        _ = tracker.observe([row], at: 10)
+        _ = tracker.observe([row], at: 11)
+        let cues = tracker.observe([], at: 12)
+        let remote = TrackRecognition(role: .others, words: [Word(text: "Hello", start: 8.9, end: 9.4)])
+
+        #expect(TranscriptAssembler().transcript(of: [remote], cues: cues).speakers == ["Anna"])
+    }
+
 }

@@ -151,4 +151,20 @@ private func cue(_ name: String, _ start: Double, _ end: Double, source: Cue.Sou
 
         #expect(transcript.phrases.map(\.text) == ["intro", "question", "answer"])
     }
+    @Test func keepsDistinctSpeakersInOneDiarizationTurn() {
+        let remote = TrackRecognition(role: .others, words: words("hello", from: 1) + words("goodbye", from: 1.4),
+                                      turns: [Turn(voice: 0, start: 1, end: 2)])
+        let transcript = assembler.transcript(of: [remote], cues: [cue("Anna", 1, 1.3), cue("Bob", 1.4, 1.7)])
+
+        #expect(transcript.phrases.map(\.speaker) == ["Anna", "Bob"])
+        #expect(transcript.phrases.map(\.text) == ["hello", "goodbye"])
+    }
+
+    @Test func keepsASeparateMicrophoneReplyThatRepeatsARemoteWord() {
+        let remote = TrackRecognition(role: .others, words: words("Yes", from: 0))
+        let me = TrackRecognition(role: .me, words: words("Yes", from: 1))
+
+        #expect(assembler.transcript(of: [remote, me], cues: []).phrases.map(\.speaker) == ["Others", "Me"])
+    }
+
 }

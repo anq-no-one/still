@@ -1,3 +1,4 @@
+import AVFoundation
 import FluidAudio
 import Foundation
 import StillCore
@@ -8,6 +9,10 @@ public protocol SpeechRecognizer: Sendable {
 
 public protocol VoiceSeparator: Sendable {
     func turns(in audio: URL) async throws -> [Turn]
+}
+
+public enum TranscriptionInputError: Error, Equatable {
+    case unavailableAudio
 }
 
 public struct MeetingTranscriber: Sendable {
@@ -22,10 +27,18 @@ public struct MeetingTranscriber: Sendable {
     }
 
     public func transcribe(_ meeting: Meeting, in library: Library) async throws -> Transcript {
+        let inputs = try meeting.tracks.map { track in
+            (track, try library.audio(of: track, in: meeting))
+        }
+        guard !inputs.isEmpty else { throw TranscriptionInputError.unavailableAudio }
+        for (_, url) in inputs {
+            guard let audio = try? AVAudioFile(forReading: url), audio.length > 0 else {
+                try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+                throw TranscriptionInputError.unavailableAudio
+            }
+        }
         var recognitions: [TrackRecognition] = []
-        for track in meeting.tracks {
-            let audio = try library.audio(of: track, in: meeting)
-            guard FileManager.default.fileExists(atPath: audio.path) else { continue }
+        for (track, audio) in inputs {
             let words = try await recognizer.words(in: audio).map { $0.shifted(by: track.startOffset) }
             let turns = track.role == .me || words.isEmpty
                 ? []
