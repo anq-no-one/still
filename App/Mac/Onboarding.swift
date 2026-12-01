@@ -10,7 +10,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Set up Still").font(.largeTitle.bold())
-                Text("Allow these now so recording starts the moment a call does, with nothing to approve mid-meeting.")
+                Text("Check permissions now so Still can start recording when a call starts.")
                     .foregroundStyle(.secondary)
             }
             VStack(spacing: 0) {
@@ -21,7 +21,7 @@ struct OnboardingView: View {
             }
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
             HStack {
-                if !permissions.allGranted {
+                if permissions.status[.accessibility] != .granted {
                     Text("macOS may ask you to reopen Still after you allow Speaker Names.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
@@ -48,11 +48,34 @@ struct OnboardingView: View {
             Spacer()
             switch status {
             case .granted:
-                Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                if kind == .systemAudio {
+                    VStack(alignment: .trailing, spacing: 6) {
+                        Label("Verified", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        Button("Check Again") { Task { await permissions.request(kind) } }
+                            .accessibilityLabel("Check Call Audio Again")
+                    }
+                } else {
+                    Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                }
             case .notAsked:
                 Button("Allow") { Task { await permissions.request(kind) } }
+                    .accessibilityLabel("Allow \(kind.title)")
             case .denied:
                 Button("Open Settings") { permissions.openSettings(kind) }
+                    .accessibilityLabel("Open \(kind.title) Settings")
+            case .unchecked:
+                Button("Check Access") { Task { await permissions.request(kind) } }
+                    .accessibilityLabel("Check Call Audio Access")
+            case .checking:
+                ProgressView().controlSize(.small).accessibilityLabel("Checking Call Audio Access")
+            case .unverified:
+                VStack(alignment: .trailing, spacing: 6) {
+                    Text("Could not verify access").font(.callout).foregroundStyle(.secondary)
+                    Button("Open Settings") { permissions.openSettings(kind) }
+                        .accessibilityLabel("Open Call Audio Settings")
+                    Button("Check Again") { Task { await permissions.request(kind) } }
+                        .accessibilityLabel("Check Call Audio Again")
+                }
             }
         }
         .padding(14)

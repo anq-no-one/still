@@ -1,6 +1,5 @@
 import AppKit
 import AVFoundation
-import CoreAudio
 import Observation
 import StillCapture
 
@@ -38,19 +37,23 @@ final class Permissions {
         var settingsPane: String {
             switch self {
             case .microphone: "Privacy_Microphone"
-            case .systemAudio: "Privacy_AudioCapture"
+            case .systemAudio: "Privacy_ScreenCapture"
             case .accessibility: "Privacy_Accessibility"
             }
         }
     }
 
-    enum Status { case granted, notAsked, denied }
+    enum Status { case granted, notAsked, denied, unchecked, checking, unverified }
 
-    private(set) var status: [Kind: Status] = [:]
+    private(set) var status: [Kind: Status] = [.systemAudio: .unchecked]
+    private var didVerifyCallAudio = UserDefaults.standard.bool(forKey: "didVerifyCallAudio")
 
     init() { refresh() }
 
     var allGranted: Bool { Kind.allCases.allSatisfy { status[$0] == .granted } }
+    var needsSetup: Bool {
+        !didVerifyCallAudio || status[.microphone] != .granted || status[.accessibility] != .granted
+    }
 
     func refresh() {
         status[.microphone] = switch AVAudioApplication.shared.recordPermission {
@@ -58,7 +61,6 @@ final class Permissions {
         case .denied: .denied
         default: .notAsked
         }
-        status[.systemAudio] = Self.audioCaptureStatus()
         status[.accessibility] = Accessibility.isTrusted ? .granted : (requestedAccessibility ? .denied : .notAsked)
     }
 
@@ -72,7 +74,12 @@ final class Permissions {
         case .microphone:
             if status[.microphone] == .denied { openSettings(kind) } else { _ = await MicrophoneRecorder.requestAccess() }
         case .systemAudio:
-            if status[.systemAudio] == .denied { openSettings(kind) } else { Self.promptForAudioCapture() }
+            guard status[.systemAudio] != .checking else { return }
+            status[.systemAudio] = .checking
+            let verified = await CallAudioAccess.verify()
+            status[.systemAudio] = verified ? .granted : .unverified
+            didVerifyCallAudio = verified
+            UserDefaults.standard.set(verified, forKey: "didVerifyCallAudio")
         case .accessibility:
             if requestedAccessibility { openSettings(kind) }
             requestedAccessibility = true
@@ -84,27 +91,5 @@ final class Permissions {
     func openSettings(_ kind: Kind) {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(kind.settingsPane)") else { return }
         NSWorkspace.shared.open(url)
-    }
-
-    private static func audioCaptureStatus() -> Status {
-        typealias Preflight = @convention(c) (CFString, CFDictionary?) -> Int
-        guard let handle = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW),
-              let symbol = dlsym(handle, "TCCAccessPreflight")
-        else { return .notAsked }
-        let preflight = unsafeBitCast(symbol, to: Preflight.self)
-        switch preflight("kTCCServiceAudioCapture" as CFString, nil) {
-        case 0: return .granted
-        case 1: return .denied
-        default: return .notAsked
-        }
-    }
-
-    private static func promptForAudioCapture() {
-        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
-        description.isPrivate = true
-        var tap = AudioObjectID(kAudioObjectUnknown)
-        if AudioHardwareCreateProcessTap(description, &tap) == noErr {
-            AudioHardwareDestroyProcessTap(tap)
-        }
     }
 }
