@@ -12,4 +12,4 @@ Start a private Core Audio tap when the person selects Check Access. This is the
 
 Show Verified only after the tap receives a signal. A failed check can also mean that an audio device is unavailable, so setup gives the person a way to open System Settings and try again.
 
-Remember a successful check to keep setup from opening on each launch. Each new app session starts with an unchecked status. The menu always lets the person open setup to check again.
+Remember a successful check to keep setup from opening on each launch. Each new app session starts with an unchecked status. The menu always lets the person open setup.
