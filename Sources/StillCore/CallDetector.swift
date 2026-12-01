@@ -21,6 +21,13 @@ public struct CallApp: Sendable, Equatable, Identifiable {
         processBundleIDs.contains { processBundleID == $0 || processBundleID.hasPrefix($0 + ".") }
     }
 
+    public func meetingTitle(at date: Date) -> String {
+        let when = date.formatted(date: .abbreviated, time: .shortened)
+        return self == .manual ? "Call, \(when)" : "\(name) call, \(when)"
+    }
+
+    public static let manual = CallApp(bundleID: "", name: "Call")
+
     public static let teams = CallApp(bundleID: "com.microsoft.teams2", name: "Microsoft Teams")
 
     public static let known: [CallApp] = [

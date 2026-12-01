@@ -54,6 +54,19 @@ import StillCore
         #expect(listing.contains("standup | ") && listing.contains("not transcribed yet"))
     }
 
+    @Test func lostAudioIsReportedInsteadOfAWaitingTranscript() throws {
+        var lost = Meeting(id: "lost", title: "Lost", app: "Zoom", startedAt: Date(timeIntervalSince1970: 1_700_000_000), recordedOn: "mac",
+                           tracks: [Track(role: .me, file: "me.caf", startOffset: 0)])
+        lost.close(at: lost.startedAt.addingTimeInterval(60), audioReadable: false)
+        try library.create(lost)
+
+        let listing = try #require(text(try call("tools/call", ["name": "list_meetings", "arguments": ["query": "lost"]])))
+        let reply = try #require(text(try call("tools/call", ["name": "get_transcript", "arguments": ["id": "lost"]])))
+
+        #expect(listing.hasSuffix("| 1 min | audio lost"))
+        #expect(reply.contains("can not be read"))
+    }
+
     @Test func listFiltersBySpeaker() throws {
         let listing = try #require(text(try call("tools/call", ["name": "list_meetings", "arguments": ["query": "anna"]])))
 

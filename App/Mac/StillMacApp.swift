@@ -102,10 +102,10 @@ struct MenuContent: View {
             }
             Toggle("Record Calls Automatically", isOn: Binding(get: { recorder.automatic }, set: { recorder.automatic = $0 }))
         }
-        if let status = model.scheduler?.status {
-            Text(status)
-        }
         Divider()
+        if let scheduler = model.scheduler {
+            TranscriptionMenu(scheduler: scheduler, isRecording: model.recorder?.isRecording ?? false)
+        }
         Section("Recent") {
             ForEach(model.recentMeetings) { meeting in
                 Button(meeting.title) { model.open(meeting) }
