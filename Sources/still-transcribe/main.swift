@@ -4,21 +4,25 @@ import StillEngine
 
 let arguments = CommandLine.arguments.dropFirst()
 guard let id = arguments.first else {
-    FileHandle.standardError.write(Data("usage: still-transcribe <meeting-id> [--device <name>]\n".utf8))
+    FileHandle.standardError.write(Data("usage: still-transcribe <meeting-id> [--claim <uuid>]\n".utf8))
     exit(64)
 }
-let device = arguments.drop { $0 != "--device" }.dropFirst().first ?? Host.current().localizedName ?? "mac"
+let claimToken = arguments.drop { $0 != "--claim" }.dropFirst().first.flatMap(UUID.init(uuidString:)) ?? UUID()
 let library = Library(root: LibraryLocation.resolve())
 
 do {
-    let meeting = try library.meeting(id)
-    try library.lease(id, to: device, at: Date())
-    defer { library.releaseLease(of: id) }
+    guard let claim = try library.claimTranscription(of: id, token: claimToken, at: Date()) else {
+        exit(TranscriptionExit.retry)
+    }
+    defer { library.releaseTranscriptionClaim(of: id, token: claimToken) }
 
+    let meeting = try library.meeting(id)
     let transcriber = MeetingTranscriber(recognizer: ParakeetRecognizer(), separator: PyannoteSeparator())
     let transcript = try await transcriber.transcribe(meeting, in: library)
-    try library.save(transcript, of: meeting)
+    try library.completeTranscription(transcript, claim: claim)
     print("\(id): \(transcript.phrases.count) phrases, speakers: \(transcript.speakers.joined(separator: ", "))")
+} catch TranscriptionInputError.unavailableAudio {
+    exit(TranscriptionExit.retry)
 } catch {
     FileHandle.standardError.write(Data("\(id): \(error)\n".utf8))
     exit(1)

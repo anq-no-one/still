@@ -1,5 +1,4 @@
 import AppKit
-import AVFoundation
 import ServiceManagement
 import StillCapture
 import StillCore
@@ -46,12 +45,9 @@ final class AppModel {
 
     private func start() async {
         let library = await LibraryAccess.open()
-        library.recoverInterrupted(at: Date()) { url in
-            guard let file = try? AVAudioFile(forReading: url) else { return false }
-            return file.length > 0
-        }
         let recorder = CallRecorder(library: library)
-        let scheduler = TranscriptionScheduler(library: library) { [weak recorder] in recorder?.isRecording ?? false }
+        let scheduler = TranscriptionScheduler(library: library) { [weak recorder] in recorder?.hasRecordingWork ?? false }
+        recorder.onRecordingWillStart = { [weak scheduler] in scheduler?.recordingWillStart() }
         recorder.onMeetingFinished = { [weak scheduler] in scheduler?.poke() }
         self.library = library
         self.recorder = recorder
@@ -67,8 +63,7 @@ final class AppModel {
     func open(_ meeting: Meeting) {
         guard let library else { return }
         let folder = library.root.appending(path: meeting.id, directoryHint: .isDirectory)
-        let transcript = folder.appending(path: "transcript.md")
-        NSWorkspace.shared.open(FileManager.default.fileExists(atPath: transcript.path) ? transcript : folder)
+        NSWorkspace.shared.open((try? library.markdownFile(for: meeting)) ?? folder)
     }
 
     func openFolder() {

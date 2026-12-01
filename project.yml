@@ -17,7 +17,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "2.0"
+    MARKETING_VERSION: "2.0.4"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: R3XFQ7K885
     CODE_SIGN_STYLE: Automatic
