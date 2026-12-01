@@ -70,6 +70,7 @@ public struct Library: Sendable {
     public func untranscribed(by device: String, at now: Date) -> [Meeting] {
         meetings().filter { meeting in
             meeting.endedAt != nil
+                && !meeting.audioLost
                 && !meeting.tracks.isEmpty
                 && transcript(of: meeting.id) == nil
                 && !isLeased(meeting.id, toSomeoneOtherThan: device, at: now)
@@ -81,15 +82,16 @@ public struct Library: Sendable {
         var recovered: [String] = []
         for var meeting in meetings() where meeting.endedAt == nil && !meeting.tracks.isEmpty {
             guard let urls = try? meeting.tracks.map({ try audio(of: $0, in: meeting) }),
-                  urls.allSatisfy(canRead),
                   let folder = try? folder(for: meeting.id),
                   let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path)
             else { continue }
             let written = names.compactMap { name in
                 (try? FileManager.default.attributesOfItem(atPath: folder.appending(path: name).path))?[.modificationDate] as? Date
             }
-            guard let last = written.max(), now.timeIntervalSince(last) >= quietFor else { continue }
-            meeting.endedAt = max(last, meeting.startedAt)
+            guard let last = written.max() else { continue }
+            let readable = urls.allSatisfy(canRead)
+            guard now.timeIntervalSince(last) >= (readable ? quietFor : Self.staleLease) else { continue }
+            meeting.close(at: last, audioReadable: readable)
             if (try? save(meeting)) != nil { recovered.append(meeting.id) }
         }
         return recovered
