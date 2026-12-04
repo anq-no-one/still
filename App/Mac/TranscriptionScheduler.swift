@@ -111,7 +111,7 @@ final class TranscriptionScheduler {
         let process = Process()
         self.process = process
         process.executableURL = Bundle.main.bundleURL.appending(path: "Contents/Helpers/still-transcribe")
-        process.arguments = [meeting.id, "--claim", token.uuidString]
+        process.arguments = [meeting.id, "--claim", token.uuidString, "--app-version", LibraryAccess.appVersion]
         process.environment = ["STILL_LIBRARY": library.root.path]
         process.qualityOfService = .utility
         return await withCheckedContinuation { continuation in

@@ -32,7 +32,7 @@ A release must meet these targets on the reference set (see Measurement).
 | Language | Each phrase is in the language that the person spoke. Text in a language that nobody spoke is a failure. |
 | Word accuracy | Word error rate is at most 15% in English and at most 20% in Russian and Ukrainian, on clear audio. |
 | Time to transcript | On power, the transcript is ready less than 15 minutes after the call ends. |
-| Traceability | Each meeting tells which version recorded it and which version and model transcribed it. |
+| Traceability | Each meeting tells which version recorded it (`recordedWith`) and which version and models transcribed it (`transcribedWith`). |
 
 ## Work, in order
 
@@ -41,7 +41,7 @@ A release must meet these targets on the reference set (see Measurement).
 3. **Transcribe the full call.** Find why the transcripts of the Teams and Zoom calls stop early. Make the helper fail loudly when the transcript ends long before the audio.
 4. **Use the correct language.** Find the language of each part of the audio before recognition, or let the person set the languages of a meeting. Mixed Russian, Ukrainian and English calls are the normal case.
 5. **Names in Meet.** Find why Meet calls in Chrome gave no caption cues. Tell the person when captions are off or the extension is not connected.
-6. **Record the transcription version.** Write the Still version and the speech model to `transcript.json`, so that a new transcription of old audio can be compared with the old one.
+6. **Record the transcription version.** Done: `transcript.json` has `transcribedWith`, for example `Still 2.0.5 (1) · Parakeet TDT 0.6B v3 · pyannote community-1`.
 7. **Decisions and action items.** Only after items 1 to 5 meet their targets. Until then, an AI assistant reads the transcript through MCP.
 
 ## Measurement

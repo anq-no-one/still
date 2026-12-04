@@ -34,4 +34,18 @@ import Testing
 
         #expect(header.hasSuffix(" · Zoom · Still 2.0.5 (1)"))
     }
+
+    @Test func completedTranscriptKeepsTheVersionThatTranscribedIt() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "still-tests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = Library(root: root)
+        let meeting = Meeting(id: "t", title: "Sync", app: "Zoom", startedAt: start, endedAt: start, recordedOn: "mac", tracks: [Track(role: .me, file: "me.caf", startOffset: 0)])
+        try library.create(meeting)
+        let claim = try #require(try library.claimTranscription(of: meeting.id, token: UUID(), at: start))
+
+        try library.completeTranscription(Transcript(phrases: [Phrase(speaker: "Me", start: 0, end: 1, text: "hi")], transcribedWith: "Still 2.0.5 (1) · asr · voices"), claim: claim)
+
+        #expect(library.transcript(of: meeting.id)?.transcribedWith == "Still 2.0.5 (1) · asr · voices")
+        #expect(library.markdown(of: meeting.id)?.contains("Transcribed with Still 2.0.5 (1) · asr · voices") == true)
+    }
 }
