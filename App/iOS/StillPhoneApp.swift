@@ -99,7 +99,8 @@ final class PhoneModel {
                 app: "In person",
                 startedAt: start,
                 recordedOn: UIDevice.current.name,
-                tracks: [track]
+                tracks: [track],
+                recordedWith: LibraryAccess.appVersion
             )
             try library.create(meeting)
             do {

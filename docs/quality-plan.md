@@ -1,0 +1,49 @@
+# Quality plan
+
+Date: 2026-12-04
+
+Still must give a person a record of a call that they can trust: all of the audio, who said each phrase, and what the phrase said. This plan sets the quality targets and the work to reach them.
+
+## Baseline
+
+On 2026-12-04 we read the 16 meetings in the library from 30 November to 3 December. We do not use them as a baseline, because they do not tell which version of Still recorded them. Most of them came from versions before 2.0.4. The problems that we saw:
+
+- 7 of 16 meetings have `lostAudio`. 6 of them are false starts shorter than 30 seconds. One is a Teams call of 32 minutes with no audio.
+- A Safari call of 18 minutes has only the microphone track and no transcript.
+- Two transcripts stop before the end of the call: Teams 41 of 57 minutes, Zoom 3 of 8 minutes.
+- Teams captions gave real names. Meet calls gave no names for other people, only "Speaker 1", "Speaker 2" and "Others".
+- Russian and Ukrainian speech of other people often became English text with no meaning. The owner's speech on the microphone was mostly correct.
+
+From the first release after 2.0.4, each new `meeting.json` has `recordedWith`, for example `Still 2.0.5 (202612041200)`. Compare quality only between meetings with a known version.
+
+## Quality targets
+
+A release must meet these targets on the reference set (see Measurement).
+
+| Area | Target |
+|---|---|
+| Capture | No `lostAudio` on a call that lasts more than 1 minute. Both tracks exist for every call app that we support, Safari included. |
+| False starts | No meeting folder for microphone use shorter than 30 seconds without call audio. |
+| Coverage | The transcript covers the call to within 1 minute of its end. |
+| Speaker names | In Teams and in Meet with captions on, at least 90% of the words of other people have a real name, not "Speaker N" or "Others". |
+| Speaker accuracy | At least 95% of words go to the correct person. |
+| Language | Each phrase is in the language that the person spoke. Text in a language that nobody spoke is a failure. |
+| Word accuracy | Word error rate is at most 15% in English and at most 20% in Russian and Ukrainian, on clear audio. |
+| Time to transcript | On power, the transcript is ready less than 15 minutes after the call ends. |
+| Traceability | Each meeting tells which version recorded it and which version and model transcribed it. |
+
+## Work, in order
+
+1. **Stop the loss of audio.** Find why the Teams call of 30 November lost all audio and why the Safari call had no call track. Add a check that tells the person during the call when a track does not receive audio.
+2. **Stop false starts.** Do not keep a meeting when the microphone was in use for a short time and no call audio came.
+3. **Transcribe the full call.** Find why the transcripts of the Teams and Zoom calls stop early. Make the helper fail loudly when the transcript ends long before the audio.
+4. **Use the correct language.** Find the language of each part of the audio before recognition, or let the person set the languages of a meeting. Mixed Russian, Ukrainian and English calls are the normal case.
+5. **Names in Meet.** Find why Meet calls in Chrome gave no caption cues. Tell the person when captions are off or the extension is not connected.
+6. **Record the transcription version.** Write the Still version and the speech model to `transcript.json`, so that a new transcription of old audio can be compared with the old one.
+7. **Decisions and action items.** Only after items 1 to 5 meet their targets. Until then, an AI assistant reads the transcript through MCP.
+
+## Measurement
+
+- Keep a reference set of recordings with consent: one Teams, one Meet and one Zoom call, each in English and in mixed Russian, Ukrainian and English. Write a correct transcript with speakers for each one by hand. Keep the set out of the repository.
+- Add a script that transcribes the reference set and calculates word error rate, speaker accuracy, named-speaker share and coverage. Run it before each release and write the results to the release notes.
+- For real use, read the library each week: count `lostAudio`, meetings without transcripts, and short transcripts, by `recordedWith`.

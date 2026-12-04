@@ -149,7 +149,8 @@ private final class Session {
             app: app.name,
             startedAt: start,
             recordedOn: LibraryAccess.deviceName,
-            ownerName: ownerName
+            ownerName: ownerName,
+            recordedWith: LibraryAccess.appVersion
         )
         let me = Track(role: .me, file: "me.caf", startOffset: 0)
         meeting.tracks = [me]
