@@ -37,10 +37,10 @@ A release must meet these targets on the reference set (see Measurement).
 ## Work, in order
 
 1. **Stop the loss of audio.** Done for device changes (see Baseline). Still to check in a live call: a Safari call, and a call where the headset connects or disconnects during the call.
-2. **Stop false starts.** Do not keep a meeting when the microphone was in use for a short time and no call audio came.
-3. **Transcribe the full call.** Find why the transcripts of the Teams and Zoom calls stop early. Make the helper fail loudly when the transcript ends long before the audio.
-4. **Use the correct language.** Find the language of each part of the audio before recognition, or let the person set the languages of a meeting. Mixed Russian, Ukrainian and English calls are the normal case.
-5. **Names in Meet.** Find why Meet calls in Chrome gave no caption cues. Tell the person when captions are off or the extension is not connected.
+2. **Stop false starts.** ADR 5 keeps every audio file, so hide such meetings in the list and do not delete them: a meeting shorter than 30 seconds with no call audio.
+3. **Transcribe the full call.** The double-speed call track probably explains the Zoom call that stopped at 3 of 8 minutes, because its call track was 4 minutes long. Check after the next calls. Find why the transcripts of the Teams and Zoom calls stop early. Make the helper fail loudly when the transcript ends long before the audio.
+4. **Use the correct language.** The double-speed call track probably caused most of the English text with no meaning. Check again after the next calls before more work. Find the language of each part of the audio before recognition, or let the person set the languages of a meeting. Mixed Russian, Ukrainian and English calls are the normal case.
+5. **Names in Meet.** The extension was connected in the Meet calls of 2 and 3 December, because it gave the meeting titles. But it sent no caption rows. It finds captions and the captions button only by English labels (`aria-label="Captions"`, "Turn on captions"). Check in a live Meet call whether the captions were on and whether Meet uses other labels. Then find the captions by a structure that does not depend on the language, and tell the person when captions are off.
 6. **Record the transcription version.** Done: `transcript.json` has `transcribedWith`, for example `Still 2.0.5 (1) · Parakeet TDT 0.6B v3 · pyannote community-1`.
 7. **Decisions and action items.** Only after items 1 to 5 meet their targets. Until then, an AI assistant reads the transcript through MCP.
 
