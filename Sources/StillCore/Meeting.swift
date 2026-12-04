@@ -9,6 +9,7 @@ public struct Meeting: Codable, Sendable, Identifiable, Equatable {
     public var recordedOn: String
     public var tracks: [Track]
     public var ownerName: String?
+    public let recordedWith: String?
     private var lostAudio: Bool?
 
     public init(
@@ -19,7 +20,8 @@ public struct Meeting: Codable, Sendable, Identifiable, Equatable {
         endedAt: Date? = nil,
         recordedOn: String,
         tracks: [Track] = [],
-        ownerName: String? = nil
+        ownerName: String? = nil,
+        recordedWith: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -29,6 +31,7 @@ public struct Meeting: Codable, Sendable, Identifiable, Equatable {
         self.recordedOn = recordedOn
         self.tracks = tracks
         self.ownerName = ownerName
+        self.recordedWith = recordedWith
     }
 
     public var audioLost: Bool {

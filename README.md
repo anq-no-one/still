@@ -14,7 +14,7 @@ All audio and speech recognition stay on your devices.
 
 ```
 Meetings/2026-11-29-180000-microsofteams-1a2b/
-  meeting.json     title, app, start, end, tracks
+  meeting.json     title, app, start, end, tracks, Still version
   me.caf           your microphone, AAC 16 kHz mono
   others.caf       the call app's audio
   cues.jsonl       caption names with times, written during the call

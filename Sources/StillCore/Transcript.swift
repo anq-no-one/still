@@ -79,7 +79,7 @@ public struct Transcript: Codable, Sendable, Equatable {
     public func markdown(for meeting: Meeting) -> String {
         var lines = ["# \(meeting.title)", ""]
         let date = meeting.startedAt.formatted(date: .long, time: .shortened)
-        lines.append("\(date) · \(meeting.app)")
+        lines.append(([date, meeting.app] + [meeting.recordedWith].compactMap { $0 }).joined(separator: " · "))
         if !speakers.isEmpty {
             lines.append("Speakers: \(speakers.joined(separator: ", "))")
         }

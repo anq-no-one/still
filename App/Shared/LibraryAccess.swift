@@ -27,6 +27,10 @@ enum LibraryAccess {
     }
     #endif
 
+    static var appVersion: String {
+        AppVersion.describe(Bundle.main.infoDictionary ?? [:])
+    }
+
     static var deviceName: String {
         #if os(macOS)
         Host.current().localizedName ?? "Mac"
