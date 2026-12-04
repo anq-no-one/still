@@ -1,0 +1,17 @@
+# 6. Follow audio device changes during a call
+
+Date: 2026-12-04
+
+## Context
+
+In 2.0.4, every call recorded with AirPods Max had a call track half as long as the call. A Bluetooth headset changes from 48 kHz to 24 kHz when a call starts. The process tap kept the format from the start, so the call audio was written at double speed. The same change stops `AVAudioEngine`, so one microphone track stopped after 6 seconds.
+
+## Decisions
+
+**Read the sample rate of the tap device when it changes.** A property listener on the aggregate device updates the format that the IO block uses. The writer makes a new converter when the input format changes.
+
+**Restart a track that receives no audio for 3 seconds.** A running tap device and the microphone engine deliver buffers also during silence, so a gap means that capture stopped. The microphone also restarts on `AVAudioEngineConfigurationChange` when the engine has stopped. A restart keeps the same file.
+
+**Fill gaps with silence from host time.** When a buffer arrives later than the end of the previous one by more than 0.25 seconds, the writer writes silence first. The two tracks stay aligned after a restart.
+
+**Tell the person when call audio does not arrive for 10 seconds.** The menu shows the warning while the call continues. We do not stop the recording, because the microphone track is still useful.
