@@ -60,15 +60,21 @@ public struct Phrase: Codable, Sendable, Equatable {
 
 public struct Transcript: Codable, Sendable, Equatable {
     public let phrases: [Phrase]
+    public let transcribedWith: String?
     let verifiedInputs: Bool?
 
-    public init(phrases: [Phrase]) {
-        self.init(phrases: phrases, verifiedInputs: nil)
+    public init(phrases: [Phrase], transcribedWith: String? = nil) {
+        self.init(phrases: phrases, transcribedWith: transcribedWith, verifiedInputs: nil)
     }
 
-    init(phrases: [Phrase], verifiedInputs: Bool?) {
+    init(phrases: [Phrase], transcribedWith: String?, verifiedInputs: Bool?) {
         self.phrases = phrases
+        self.transcribedWith = transcribedWith
         self.verifiedInputs = verifiedInputs
+    }
+
+    func verified() -> Transcript {
+        Transcript(phrases: phrases, transcribedWith: transcribedWith, verifiedInputs: true)
     }
 
     public var speakers: [String] {
@@ -82,6 +88,9 @@ public struct Transcript: Codable, Sendable, Equatable {
         lines.append(([date, meeting.app] + [meeting.recordedWith].compactMap { $0 }).joined(separator: " · "))
         if !speakers.isEmpty {
             lines.append("Speakers: \(speakers.joined(separator: ", "))")
+        }
+        if let transcribedWith {
+            lines.append("Transcribed with \(transcribedWith)")
         }
         lines.append("")
         for phrase in phrases {

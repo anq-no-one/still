@@ -4,10 +4,12 @@ import Foundation
 import StillCore
 
 public protocol SpeechRecognizer: Sendable {
+    var model: String { get }
     func words(in audio: URL) async throws -> [Word]
 }
 
 public protocol VoiceSeparator: Sendable {
+    var model: String { get }
     func turns(in audio: URL) async throws -> [Turn]
 }
 
@@ -26,7 +28,7 @@ public struct MeetingTranscriber: Sendable {
         self.assembler = assembler
     }
 
-    public func transcribe(_ meeting: Meeting, in library: Library) async throws -> Transcript {
+    public func transcribe(_ meeting: Meeting, in library: Library, by app: String) async throws -> Transcript {
         let inputs = try meeting.tracks.map { track in
             (track, try library.audio(of: track, in: meeting))
         }
@@ -45,11 +47,13 @@ public struct MeetingTranscriber: Sendable {
                 : try await separator.turns(in: audio).map { $0.shifted(by: track.startOffset) }
             recognitions.append(TrackRecognition(role: track.role, words: words, turns: turns))
         }
-        return assembler.transcript(of: recognitions, cues: library.cues(of: meeting.id), ownerName: meeting.ownerName)
+        let phrases = assembler.transcript(of: recognitions, cues: library.cues(of: meeting.id), ownerName: meeting.ownerName).phrases
+        return Transcript(phrases: phrases, transcribedWith: [app, recognizer.model, separator.model].joined(separator: " · "))
     }
 }
 
 public actor ParakeetRecognizer: SpeechRecognizer {
+    public nonisolated let model = "Parakeet TDT 0.6B v3"
     private var manager: AsrManager?
 
     public init() {}
@@ -78,6 +82,7 @@ public actor ParakeetRecognizer: SpeechRecognizer {
 }
 
 public struct PyannoteSeparator: VoiceSeparator {
+    public let model = "pyannote community-1"
     public init() {}
 
     public func turns(in audio: URL) async throws -> [Turn] {

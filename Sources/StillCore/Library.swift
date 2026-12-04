@@ -179,7 +179,7 @@ public struct Library: Sendable {
             guard Self.readLease(at: url)?.token == claim.token else { throw LibraryError.expiredTranscriptionClaim }
             let meeting = try meeting(claim.meetingID)
             if self.transcript(of: meeting.id) == nil {
-                try save(Transcript(phrases: transcript.phrases, verifiedInputs: true), of: meeting)
+                try save(transcript.verified(), of: meeting)
             }
         }
     }
