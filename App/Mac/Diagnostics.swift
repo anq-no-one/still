@@ -13,6 +13,8 @@ enum Diagnostics {
         case microphoneStarting = "microphone_starting"
         case systemAudioStarting = "system_audio_starting"
         case systemAudioFailed = "system_audio_failed"
+        case microphoneRestarted = "microphone_restarted"
+        case systemAudioRestarted = "system_audio_restarted"
         case recordingStarted = "recording_started"
         case startFailed = "start_failed"
         case stopRequested = "stop_requested"

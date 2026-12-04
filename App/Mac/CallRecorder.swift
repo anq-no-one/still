@@ -76,6 +76,10 @@ final class CallRecorder {
             }
         }
         session?.readCaptions(from: report)
+        if let session {
+            session.keepAudioFlowing()
+            lastError = session.audioWarning
+        }
     }
 
     private func browserShowsMeet(_ activity: [AudioProcessActivity]) -> Bool {
@@ -138,6 +142,17 @@ private final class Session {
     private var tracker: CaptionTracker?
     private var reader: CaptionReader?
     private var captionsRequested = false
+    private static let stallLimit: TimeInterval = 3
+    private static let warningLimit: TimeInterval = 10
+
+    var audioWarning: String? {
+        guard recordsCallAudio, tap.secondsWithoutAudio() > Self.warningLimit else { return nil }
+        return "Still does not receive the call audio. Check the sound output."
+    }
+
+    private var recordsCallAudio: Bool {
+        meeting.tracks.contains { $0.role == .others }
+    }
 
     init(app: CallApp, library: Library, ownerName: String?, activity: [AudioProcessActivity]) throws {
         self.app = app
@@ -168,13 +183,7 @@ private final class Session {
                 try tap.start(bundleIDs: bundleIDs.sorted(), writingTo: try library.audio(of: others, in: meeting))
                 meeting.tracks.append(others)
             } catch {
-                let code: Int
-                if case CaptureError.coreAudio(_, let status) = error {
-                    code = Int(status)
-                } else {
-                    code = (error as NSError).code
-                }
-                Diagnostics.record(.systemAudioFailed, errorCode: code)
+                Diagnostics.record(.systemAudioFailed, errorCode: Self.code(of: error))
             }
         }
         do {
@@ -202,6 +211,20 @@ private final class Session {
             reader.turnCaptionsOn()
         }
         observe(rows, source: reader.source, at: now)
+    }
+
+    func keepAudioFlowing() {
+        if microphone.restartIfStalled(after: Self.stallLimit) {
+            Diagnostics.record(.microphoneRestarted)
+        }
+        guard recordsCallAudio else { return }
+        do {
+            if try tap.restartIfStalled(after: Self.stallLimit) {
+                Diagnostics.record(.systemAudioRestarted)
+            }
+        } catch {
+            Diagnostics.record(.systemAudioFailed, errorCode: Self.code(of: error))
+        }
     }
 
     func finish() throws {
@@ -236,6 +259,11 @@ private final class Session {
             reader = MeetCaptionReader(pid: pid)
         }
         return reader
+    }
+
+    private static func code(of error: Error) -> Int {
+        if case CaptureError.coreAudio(_, let status) = error { return Int(status) }
+        return (error as NSError).code
     }
 
     private func elapsed(_ hostTime: UInt64) -> TimeInterval {

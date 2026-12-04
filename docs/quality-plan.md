@@ -14,6 +14,8 @@ On 2026-12-04 we read the 16 meetings in the library from 30 November to 3 Decem
 - Teams captions gave real names. Meet calls gave no names for other people, only "Speaker 1", "Speaker 2" and "Others".
 - Russian and Ukrainian speech of other people often became English text with no meaning. The owner's speech on the microphone was mostly correct.
 
+**Root cause found on 2026-12-04.** In every 2.0.4 call recorded with AirPods Max, `others.caf` is exactly half as long as the call. When a call starts, the Bluetooth headset changes from 48 kHz to 24 kHz. The process tap kept the 48 kHz format from the start, so the call audio was written at double speed. Speech recognition then made English text with no meaning, and the other speakers stopped at the middle of the call. A copy of one meeting played at half speed gave a correct transcript. The same change of device stops `AVAudioEngine`, which explains a microphone track of 6 seconds in an 8 minute Zoom call. The next release reads the device sample rate when it changes, restarts a track that receives no audio for 3 seconds, fills the gap with silence so that the tracks stay aligned, and tells the person when call audio does not arrive.
+
 From the first release after 2.0.4, each new `meeting.json` has `recordedWith`, for example `Still 2.0.5 (202612041200)`. Compare quality only between meetings with a known version.
 
 ## Quality targets
@@ -34,7 +36,7 @@ A release must meet these targets on the reference set (see Measurement).
 
 ## Work, in order
 
-1. **Stop the loss of audio.** Find why the Teams call of 30 November lost all audio and why the Safari call had no call track. Add a check that tells the person during the call when a track does not receive audio.
+1. **Stop the loss of audio.** Done for device changes (see Baseline). Still to check in a live call: a Safari call, and a call where the headset connects or disconnects during the call.
 2. **Stop false starts.** Do not keep a meeting when the microphone was in use for a short time and no call audio came.
 3. **Transcribe the full call.** Find why the transcripts of the Teams and Zoom calls stop early. Make the helper fail loudly when the transcript ends long before the audio.
 4. **Use the correct language.** Find the language of each part of the audio before recognition, or let the person set the languages of a meeting. Mixed Russian, Ukrainian and English calls are the normal case.
