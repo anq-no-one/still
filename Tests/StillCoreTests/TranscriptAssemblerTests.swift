@@ -130,11 +130,45 @@ private func cue(_ name: String, _ start: Double, _ end: Double, source: Cue.Sou
         #expect(assembler.transcript(of: [leading], cues: []).phrases.map(\.speaker) == ["Speaker 1"])
     }
 
-    @Test func splitsPhrasesAtPausesAndSentenceEnds() {
+    @Test func joinsOneSpeakersFragmentsIntoOneTurn() {
         let me = TrackRecognition(role: .me, words: words("first. second", from: 0, step: 0.7) + words("third", from: 5))
         let transcript = assembler.transcript(of: [me], cues: [])
 
-        #expect(transcript.phrases.map(\.text) == ["first.", "second", "third"])
+        #expect(transcript.phrases.map(\.text) == ["first. second third"])
+        #expect(transcript.phrases.first?.end == 5.3)
+    }
+
+    @Test func startsANewTurnAfterALongPause() {
+        let me = TrackRecognition(role: .me, words: words("before", from: 0) + words("after", from: 20))
+
+        #expect(assembler.transcript(of: [me], cues: []).phrases.map(\.text) == ["before", "after"])
+    }
+
+    @Test func aShortInterjectionDoesNotCutASentence() {
+        let me = TrackRecognition(role: .me, words: words("we can ship", from: 0) + words("it on friday", from: 3))
+        let others = TrackRecognition(role: .others, words: words("mm-hmm", from: 1.5), turns: [Turn(voice: 0, start: 1.5, end: 1.8)])
+
+        #expect(assembler.transcript(of: [me, others], cues: []).phrases.map(\.text) == ["we can ship it on friday", "mm-hmm"])
+    }
+
+    @Test func aRealAnswerKeepsTheOrderOfTheTalk() {
+        let me = TrackRecognition(role: .me, words: words("can we ship", from: 0) + words("great then", from: 3))
+        let others = TrackRecognition(role: .others, words: words("yes on friday", from: 1.4), turns: [Turn(voice: 0, start: 1.4, end: 2.5)])
+
+        #expect(assembler.transcript(of: [me, others], cues: []).phrases.map(\.text) == ["can we ship", "yes on friday", "great then"])
+    }
+
+    @Test func neverJoinsSpeechOfUnidentifiedPeople() {
+        let others = TrackRecognition(role: .others, words: words("done", from: 0) + words("thanks", from: 2))
+
+        #expect(assembler.transcript(of: [others], cues: []).phrases.map(\.text) == ["done", "thanks"])
+    }
+
+    @Test func keepsAVeryLongMonologueInParts() {
+        let speech = (0..<30).flatMap { words("part", from: Double($0) * 5) }
+        let me = TrackRecognition(role: .me, words: speech)
+
+        #expect(assembler.transcript(of: [me], cues: []).phrases.map(\.start) == [0, 90])
     }
 
     @Test func remoteSpeechWithoutDiarizationIsOthersUnlessCaptioned() {

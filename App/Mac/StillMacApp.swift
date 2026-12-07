@@ -66,6 +66,11 @@ final class AppModel {
         NSWorkspace.shared.open((try? library.markdownFile(for: meeting)) ?? folder)
     }
 
+    func editGlossary() {
+        guard let url = try? library?.editableGlossary() else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     func openFolder() {
         guard let library else { return }
         NSWorkspace.shared.open(library.root)
@@ -77,6 +82,7 @@ struct MenuContent: View {
     let updates: Updates
     let permissions: Permissions
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         Button(permissions.needsSetup ? "Finish Setup…" : "Permissions…") {
@@ -108,7 +114,11 @@ struct MenuContent: View {
         }
         Button("Open Meetings Folder") { model.openFolder() }
         Divider()
-        SettingsLink { Text("Settings…") }
+        Button("Settings…") {
+            NSApp.activate()
+            openSettings()
+        }
+        .keyboardShortcut(",")
         Button("Check for Updates…") { updates.checkNow() }
         Button("Quit Still") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
@@ -154,6 +164,12 @@ struct SettingsView: View {
                 }
                 Text("In Chrome, Arc, Edge or Brave, open the extensions page, turn on Developer mode and load this folder.")
                     .foregroundStyle(.secondary)
+            }
+
+            Section("Glossary") {
+                Text("Correct the names and terms that Still often writes wrong.")
+                    .foregroundStyle(.secondary)
+                Button("Edit Glossary…") { model.editGlossary() }
             }
 
             Section("Updates") {

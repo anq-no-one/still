@@ -62,6 +62,22 @@ public struct Library: Sendable {
         try file(track.file, of: meeting.id)
     }
 
+    public func glossary() -> Glossary {
+        Glossary((try? String(contentsOf: glossaryFile, encoding: .utf8)) ?? "")
+    }
+
+    public func editableGlossary() throws -> URL {
+        if !FileManager.default.fileExists(atPath: glossaryFile.path) {
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            try Data(Glossary.template.utf8).write(to: glossaryFile, options: .atomic)
+        }
+        return glossaryFile
+    }
+
+    private var glossaryFile: URL {
+        root.appending(path: "glossary.txt", directoryHint: .notDirectory)
+    }
+
     public func cueWriter(for id: String) throws -> CueWriter {
         try CueWriter(url: try file("cues.jsonl", of: id))
     }

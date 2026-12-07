@@ -22,6 +22,8 @@ Meetings/2026-11-29-180000-microsofteams-1a2b/
   transcript.md    the same, to read
 ```
 
+`Meetings/glossary.txt` corrects names and terms that speech recognition writes wrong. Open it from Settings ▸ Edit Glossary.
+
 ## Install on a Mac
 
 Download [Still.dmg](https://github.com/anq-no-one/still/releases/latest/download/Still.dmg), open it and drag Still to Applications. Or in Terminal:

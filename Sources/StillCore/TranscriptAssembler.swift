@@ -7,6 +7,7 @@ public struct TranscriptAssembler: Sendable {
     public var echoWindow: TimeInterval
     public var echoShare: Double
     public var naming: SpeakerNaming
+    public var readableTurns: ReadableTurns
 
     public init(
         phraseGap: TimeInterval = 0.9,
@@ -14,7 +15,8 @@ public struct TranscriptAssembler: Sendable {
         longestPhrase: TimeInterval = 30,
         echoWindow: TimeInterval = 0.35,
         echoShare: Double = 0.6,
-        naming: SpeakerNaming = SpeakerNaming()
+        naming: SpeakerNaming = SpeakerNaming(),
+        readableTurns: ReadableTurns = ReadableTurns()
     ) {
         self.phraseGap = phraseGap
         self.sentenceGap = sentenceGap
@@ -22,6 +24,7 @@ public struct TranscriptAssembler: Sendable {
         self.echoWindow = echoWindow
         self.echoShare = echoShare
         self.naming = naming
+        self.readableTurns = readableTurns
     }
 
     public func transcript(of tracks: [TrackRecognition], cues: [Cue], ownerName: String? = nil) -> Transcript {
@@ -43,7 +46,7 @@ public struct TranscriptAssembler: Sendable {
                     text: piece.words.map(\.text).joined(separator: " ")
                 )
             }
-        return Transcript(phrases: phrases)
+        return Transcript(phrases: readableTurns.joined(phrases, unidentified: VoiceLabels.unidentified))
     }
 
     private func split(_ track: TrackRecognition, cues: [Cue]) -> [Piece] {
@@ -140,6 +143,10 @@ struct Piece {
 }
 
 private struct VoiceLabels {
+    static let others = "Others"
+    static let unknown = "Speaker"
+    static let unidentified: Set<String> = [others, unknown]
+
     private let cues: [Cue]
     private let naming: SpeakerNaming
     private let named: [Int: String]
@@ -167,9 +174,9 @@ private struct VoiceLabels {
     func label(for piece: Piece) -> String {
         if let spoken = piece.captionName ?? naming.name(for: piece.span, cues: cues) { return spoken }
         if let voice = piece.voice {
-            return named[voice] ?? numbered[voice] ?? "Speaker"
+            return named[voice] ?? numbered[voice] ?? Self.unknown
         }
-        return piece.role == .others ? "Others" : "Speaker"
+        return piece.role == .others ? Self.others : Self.unknown
     }
 }
 

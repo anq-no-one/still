@@ -54,6 +54,24 @@ import Testing
         #expect(transcript.transcribedWith == "Still 9.9 (1) · words-v1 · voices-v1")
     }
 
+    @Test func correctsTermsFromTheGlossaryOfTheLibrary() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "still-engine-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = Library(root: root)
+        let microphone = Track(role: .me, file: "microphone.caf", startOffset: 0)
+        let meeting = Meeting(id: "terms", title: "Test", app: "Zoom", startedAt: .now, endedAt: .now, recordedOn: "mac", tracks: [microphone])
+        try library.create(meeting)
+        try writeAudio(to: library.audio(of: microphone, in: meeting))
+        let glossary = try library.editableGlossary()
+        try Data((Glossary.template + "Mic = microphone\n").utf8).write(to: glossary)
+
+        let transcript = try await MeetingTranscriber(recognizer: Recognizer(), separator: Separator())
+            .transcribe(meeting, in: library, by: "Still 9.9 (1)")
+
+        #expect(transcript.phrases.map(\.text) == ["Mic"])
+        #expect(library.meetings().map(\.id) == ["terms"])
+    }
+
     private func writeAudio(to url: URL) throws {
         let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
         let file = try AVAudioFile(forWriting: url, settings: format.settings)

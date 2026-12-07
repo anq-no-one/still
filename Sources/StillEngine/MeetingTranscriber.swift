@@ -48,7 +48,7 @@ public struct MeetingTranscriber: Sendable {
             recognitions.append(TrackRecognition(role: track.role, words: words, turns: turns))
         }
         let phrases = assembler.transcript(of: recognitions, cues: library.cues(of: meeting.id), ownerName: meeting.ownerName).phrases
-        return Transcript(phrases: phrases, transcribedWith: [app, recognizer.model, separator.model].joined(separator: " · "))
+        return Transcript(phrases: library.glossary().corrected(phrases), transcribedWith: [app, recognizer.model, separator.model].joined(separator: " · "))
     }
 }
 
