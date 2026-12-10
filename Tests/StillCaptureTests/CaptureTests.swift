@@ -37,6 +37,7 @@ import Testing
 @Suite struct MicrophoneRecorderTests {
     @Test @MainActor func recordsBuffersThatTheEngineDeliversOffTheMainThread() async throws {
         let url = FileManager.default.temporaryDirectory.appending(path: "still-\(UUID().uuidString).caf")
+        defer { try? FileManager.default.removeItem(at: url) }
         let recorder = MicrophoneRecorder()
         let engine = recorder.engine
         let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
@@ -51,6 +52,7 @@ import Testing
         }
 
         try recorder.start(writingTo: url, tapping: player)
+        defer { _ = recorder.stop() }
         player.scheduleBuffer(tone, completionHandler: nil)
         player.play()
         await withCheckedContinuation { done in
@@ -63,6 +65,7 @@ import Testing
         try await Task.sleep(for: .milliseconds(300))
 
         #expect(recorder.stop() != nil)
-        #expect(try AVAudioFile(forReading: url).length > 8_000)
+        let frames = try AVAudioFile(forReading: url).length
+        #expect((8_001...17_000).contains(frames))
     }
 }

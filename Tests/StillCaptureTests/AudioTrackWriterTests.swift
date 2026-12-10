@@ -3,9 +3,13 @@ import Foundation
 import Testing
 @testable import StillCapture
 
-@Suite struct AudioTrackWriterTests {
+@Suite final class AudioTrackWriterTests {
     let url = FileManager.default.temporaryDirectory.appending(path: "still-\(UUID().uuidString).caf")
     let start = mach_absolute_time()
+
+    deinit {
+        try? FileManager.default.removeItem(at: url)
+    }
 
     private func tone(seconds: Double, rate: Double) throws -> AVAudioPCMBuffer {
         let format = try #require(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1))
@@ -44,6 +48,18 @@ import Testing
         writer.close()
 
         #expect(abs(try recordedSeconds() - 6) < 0.05)
+    }
+
+    @Test func missingHostTimeDoesNotAddSilenceBeforeTheFirstValidBuffer() throws {
+        let buffer = try tone(seconds: 1, rate: AudioTrackWriter.sampleRate)
+        let validHostTime = AVAudioTime.hostTime(forSeconds: 30)
+        let writer = try AudioTrackWriter(url: url, input: buffer.format, createdAt: validHostTime)
+
+        writer.write(buffer, hostTime: 0)
+        writer.write(buffer, hostTime: validHostTime)
+
+        #expect(writer.close() == validHostTime)
+        #expect(try recordedSeconds() == 1)
     }
 
     @Test func reportsAStallOnlyAfterTheLimitWithoutAudio() throws {

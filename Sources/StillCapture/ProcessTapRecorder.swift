@@ -56,7 +56,9 @@ public final class ProcessTapRecorder: @unchecked Sendable {
             return { [format] _, data, time, _, _ in
                 guard let current = format.withLockUnchecked({ $0 }),
                       let buffer = AVAudioPCMBuffer(pcmFormat: current, bufferListNoCopy: data, deallocator: nil) else { return }
-                writer.write(buffer, hostTime: time.pointee.mHostTime)
+                let timestamp = time.pointee
+                let hostTime = timestamp.mFlags.contains(.hostTimeValid) ? timestamp.mHostTime : mach_absolute_time()
+                writer.write(buffer, hostTime: hostTime)
             }
         }
     }
