@@ -46,7 +46,7 @@ public final class AudioTrackWriter: @unchecked Sendable {
 
     public func write(_ buffer: AVAudioPCMBuffer, hostTime: UInt64) {
         lock.withLock {
-            guard !closed, buffer.frameLength > 0, useConverter(for: buffer.format) else { return }
+            guard !closed, hostTime != 0, buffer.frameLength > 0, useConverter(for: buffer.format) else { return }
             let capacity = AVAudioFrameCount(Double(buffer.frameLength) * output.sampleRate / buffer.format.sampleRate) + 32
             guard let converted = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: capacity) else { return }
             var supplied = false

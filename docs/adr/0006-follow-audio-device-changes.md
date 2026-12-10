@@ -14,4 +14,6 @@ In 2.0.4, every call recorded with AirPods Max had a call track half as long as 
 
 **Fill gaps with silence from host time.** When a buffer arrives later than the end of the previous one by more than 0.25 seconds, the writer writes silence first. The two tracks stay aligned after a restart.
 
+**Use the host clock when a buffer has no valid host time.** An invalid timestamp can contain a nonzero value. The recorders read the host clock at the callback in this case so that the writer does not turn an invalid timestamp into a long silence. The writer discards a buffer if its host time is zero.
+
 **Tell the person when call audio does not arrive for 10 seconds.** The menu shows the warning while the call continues. We do not stop the recording, because the microphone track is still useful.

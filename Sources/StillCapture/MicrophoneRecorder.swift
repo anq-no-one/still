@@ -70,7 +70,8 @@ public final class MicrophoneRecorder {
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw CaptureError.unsupportedFormat }
         input.installTap(onBus: 0, bufferSize: 4_096, format: format) { @Sendable buffer, time in
-            writer.write(buffer, hostTime: time.hostTime)
+            let hostTime = time.isHostTimeValid ? time.hostTime : mach_absolute_time()
+            writer.write(buffer, hostTime: hostTime)
         }
         tapped = input
         engine.prepare()
