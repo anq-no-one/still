@@ -2,6 +2,8 @@ import Foundation
 import StillCore
 import StillMCP
 
+setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS, IOPOL_MATERIALIZE_DATALESS_FILES_ON)
+
 let server = MCPServer(library: Library(root: LibraryLocation.resolve()))
 
 while let line = readLine(strippingNewline: true) {
