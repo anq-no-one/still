@@ -12,6 +12,8 @@ In 2.0.4, every call recorded with AirPods Max had a call track half as long as 
 
 **Restart a track that receives no audio for 3 seconds.** A running tap device and the microphone engine deliver buffers also during silence, so a gap means that capture stopped. The microphone also restarts on `AVAudioEngineConfigurationChange` when the engine has stopped. A restart keeps the same file.
 
+**Restart the microphone with a new `AVAudioEngine`.** An engine keeps the input format from before the device change. In 2.0.6 a restart installed a tap with this old format, and AVFoundation raised an Objective-C exception. Swift can not catch it, and it blocked the main queue: Still did not stop the recording at the end of the call. On macOS 27 and iOS 27 the recorder also uses the tap function that returns an error, so a second change during the restart fails safely and the next check tries again.
+
 **Fill gaps with silence from host time.** When a buffer arrives later than the end of the previous one by more than 0.25 seconds, the writer writes silence first. The two tracks stay aligned after a restart.
 
 **Use the host clock when a buffer has no valid host time.** An invalid timestamp can contain a nonzero value. The recorders read the host clock at the callback in this case so that the writer does not turn an invalid timestamp into a long silence. The writer discards a buffer if its host time is zero.

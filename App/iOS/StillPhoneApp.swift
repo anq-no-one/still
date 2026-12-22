@@ -113,11 +113,21 @@ final class PhoneModel {
             }
             recording = meeting
             error = nil
+            keepAudioFlowing()
             await refresh()
         } catch {
             try? session.setActive(false, options: .notifyOthersOnDeactivation)
             self.error = "Recording did not start: \(error.localizedDescription)"
             await refresh()
+        }
+    }
+
+    private func keepAudioFlowing() {
+        Task {
+            while recording != nil {
+                microphone.restartIfStalled(after: 3)
+                try? await Task.sleep(for: .seconds(1))
+            }
         }
     }
 

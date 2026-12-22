@@ -4,7 +4,8 @@ import Foundation
 
 @MainActor
 public final class MicrophoneRecorder {
-    let engine = AVAudioEngine()
+    private var engine: AVAudioEngine?
+    private var makeInput: (AVAudioEngine) throws -> AVAudioNode = { $0.inputNode }
     private var writer: AudioTrackWriter?
     private var tapped: AVAudioNode?
     private var configurationChanges: (any NSObjectProtocol)?
@@ -16,28 +17,17 @@ public final class MicrophoneRecorder {
     }
 
     public func start(writingTo url: URL) throws {
-        try start(writingTo: url, tapping: engine.inputNode)
+        try start(writingTo: url) { $0.inputNode }
     }
 
-    func start(writingTo url: URL, tapping input: AVAudioNode) throws {
+    func start(writingTo url: URL, input makeInput: @escaping (AVAudioEngine) throws -> AVAudioNode) throws {
         guard writer == nil else { throw CaptureError.alreadyRecording }
-        let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else { throw CaptureError.unsupportedFormat }
-        let writer = try AudioTrackWriter(url: url, input: format)
+        self.makeInput = makeInput
         do {
-            try run(input, into: writer)
+            try capture { try AudioTrackWriter(url: url, input: $0) }
         } catch {
-            writer.close()
+            _ = stop()
             throw error
-        }
-        self.writer = writer
-        configurationChanges = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, !self.engine.isRunning else { return }
-                self.restart()
-            }
         }
     }
 
@@ -49,44 +39,64 @@ public final class MicrophoneRecorder {
     }
 
     public func stop() -> UInt64? {
-        guard let writer else { return nil }
-        configurationChanges.map(NotificationCenter.default.removeObserver)
-        configurationChanges = nil
         detach()
-        tapped = nil
-        let first = writer.close()
-        self.writer = nil
+        let first = writer?.close()
+        writer = nil
         return first
     }
 
     private func restart() {
-        guard let writer, let input = tapped else { return }
+        guard let writer else { return }
         writer.noteRestart()
         detach()
-        try? run(input, into: writer)
+        try? capture { _ in writer }
     }
 
-    private func run(_ input: AVAudioNode, into writer: AudioTrackWriter) throws {
+    private func capture(into makeWriter: (AVAudioFormat) throws -> AudioTrackWriter) throws {
+        #if os(iOS)
+        try AVAudioSession.sharedInstance().setActive(true)
+        #endif
+        let engine = AVAudioEngine()
+        let input = try makeInput(engine)
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw CaptureError.unsupportedFormat }
-        input.installTap(onBus: 0, bufferSize: 4_096, format: format) { @Sendable buffer, time in
+        let writer = try makeWriter(format)
+        self.writer = writer
+        try Self.installTap(on: input, format: format) { @Sendable buffer, time in
             let hostTime = time.isHostTimeValid ? time.hostTime : mach_absolute_time()
             writer.write(buffer, hostTime: hostTime)
         }
+        self.engine = engine
         tapped = input
-        engine.prepare()
-        do {
-            try engine.start()
-        } catch {
-            input.removeTap(onBus: 0)
-            throw error
+        configurationChanges = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.engine?.isRunning == false else { return }
+                self.restart()
+            }
         }
+        engine.prepare()
+        try engine.start()
+    }
+
+    private static func installTap(on input: AVAudioNode, format: AVAudioFormat, block: @escaping AVAudioNodeTapBlock) throws {
+        #if compiler(>=6.4)
+        if #available(macOS 27, iOS 27, *) {
+            try input.__installTap(onBus: 0, bufferSize: 4_096, format: format, error: (), block: block)
+            return
+        }
+        #endif
+        input.installTap(onBus: 0, bufferSize: 4_096, format: format, block: block)
     }
 
     private func detach() {
+        configurationChanges.map(NotificationCenter.default.removeObserver)
+        configurationChanges = nil
         tapped?.removeTap(onBus: 0)
-        engine.stop()
-        engine.reset()
+        tapped = nil
+        engine?.stop()
+        engine = nil
     }
 }
 #endif
