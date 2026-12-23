@@ -39,6 +39,7 @@ final class CallRecorder {
     }
 
     var isRecording: Bool { session != nil }
+    var needsAttention: Bool { isRecording && lastError != nil }
     var hasRecordingWork: Bool { starting || isRecording }
 
     func watch() {
@@ -211,6 +212,9 @@ private final class Session {
                 ? "Turn on captions in Meet to get speaker names."
                 : nil
             return
+        }
+        if app.isBrowser, app.bundleID != "com.apple.Safari", !captionsReceived, now >= Self.captionLimit {
+            captionWarning = "No speaker names: the Still extension does not answer. Reload it in this browser profile, then reload Meet."
         }
         guard Accessibility.isTrusted, let reader = currentReader() else { return }
         let rows = reader.rows()

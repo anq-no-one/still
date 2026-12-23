@@ -25,7 +25,7 @@ public struct CaptionTracker: Sendable {
     public let settleAfter: TimeInterval
     private var open: [String: Open] = [:]
     private var order: [String] = []
-    private var settled: Set<String> = []
+    private var settled: [String: String] = [:]
 
     public init(source: Cue.Source, settleAfter: TimeInterval = 6) {
         self.source = source
@@ -33,7 +33,7 @@ public struct CaptionTracker: Sendable {
     }
 
     public mutating func observe(_ rows: [CaptionRow], at now: TimeInterval) -> [Cue] {
-        let visible = rows.filter { !$0.speaker.isEmpty && !$0.text.isEmpty && !settled.contains($0.id) }
+        let visible = rows.filter { !$0.speaker.isEmpty && !$0.text.isEmpty && !isSettled($0) }
         for row in visible {
             if var entry = open[row.id] {
                 if entry.text != row.text || entry.speaker != row.speaker {
@@ -58,16 +58,21 @@ public struct CaptionTracker: Sendable {
         close { _, _ in true }
     }
 
+    private func isSettled(_ row: CaptionRow) -> Bool {
+        guard let text = settled[row.id] else { return false }
+        return source != .meetCaptions || row.text.count <= text.count
+    }
+
     private mutating func close(where shouldClose: (String, Open) -> Bool) -> [Cue] {
         let closing = order.filter { id in open[id].map { shouldClose(id, $0) } ?? false }
         let cues = closing.compactMap { id in
             open[id].map { Cue(name: $0.speaker, start: $0.first, end: max($0.lastChange, min($0.lastSeen, $0.first + 1)), text: $0.text, source: source) }
         }
         for id in closing {
+            settled[id] = open[id]?.text
             open[id] = nil
-            settled.insert(id)
         }
-        order.removeAll(where: settled.contains)
+        order.removeAll { open[$0] == nil }
         return cues
     }
 }

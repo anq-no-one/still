@@ -14,8 +14,13 @@ struct StillMacApp: App {
         MenuBarExtra {
             MenuContent(model: model, updates: updates, permissions: permissions)
         } label: {
-            Image(systemName: model.recorder?.isRecording == true ? "record.circle.fill" : "waveform")
-                .accessibilityLabel(model.recorder?.isRecording == true ? "Still is recording" : "Still")
+            if model.recorder?.needsAttention == true {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .accessibilityLabel("Still is recording and needs attention")
+            } else {
+                Image(systemName: model.recorder?.isRecording == true ? "record.circle.fill" : "waveform")
+                    .accessibilityLabel(model.recorder?.isRecording == true ? "Still is recording" : "Still")
+            }
         }
         .menuBarExtraStyle(.menu)
 
@@ -162,7 +167,7 @@ struct SettingsView: View {
                 Button("Show Google Meet Extension in Finder") {
                     NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL.appending(path: "Contents/Resources/Extension")])
                 }
-                Text("In Chrome, Arc, Edge or Brave, open the extensions page, turn on Developer mode and load this folder.")
+                Text("In Chrome, Arc, Edge or Brave, open the extensions page, turn on Developer mode and load this folder. Do it in each profile that you use for Meet, and keep Developer mode on.")
                     .foregroundStyle(.secondary)
             }
 

@@ -2,6 +2,7 @@ const ids = new WeakMap();
 let nextID = 1;
 let wasInMeeting = false;
 let lastCaptionsAttempt = 0;
+let triedCaptionsMenu = false;
 
 function iconButton(name) {
   const icon = [...document.querySelectorAll(".google-symbols, .google-material-icons")].find(
@@ -58,7 +59,24 @@ function turnCaptionsOn() {
   const button =
     document.querySelector('button[aria-label="Turn on captions"], button[aria-label="Turn on live captions"]') ||
     iconButton("closed_caption_off");
-  button?.click();
+  if (button) {
+    button.click();
+    return;
+  }
+  const menu = iconButton("translate_cc");
+  if (!menu || triedCaptionsMenu || menu.getAttribute("aria-pressed") === "true") {
+    return;
+  }
+  triedCaptionsMenu = true;
+  menu.click();
+  setTimeout(() => {
+    iconButton("closed_caption_off")?.click();
+    setTimeout(() => {
+      if (document.querySelector('[role="dialog"] [jsname="wOezY"]')) {
+        menu.click();
+      }
+    }, 1000);
+  }, 1000);
 }
 
 function tick() {
@@ -67,6 +85,9 @@ function tick() {
     return;
   }
   wasInMeeting = active;
+  if (!active) {
+    triedCaptionsMenu = false;
+  }
 
   const region = active ? captionsRegion() : null;
   if (active && !region) {
@@ -80,3 +101,13 @@ function tick() {
 }
 
 setInterval(tick, 1000);
+
+chrome.runtime.sendMessage("opened").then((updated) => {
+  if (updated) {
+    setTimeout(() => {
+      if (!inMeeting()) {
+        location.reload();
+      }
+    }, 1000);
+  }
+});

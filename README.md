@@ -42,7 +42,7 @@ Still is notarized by Apple and updates itself. To stop the update checks, turn 
 1. Open Still. It lives in the menu bar.
 2. Allow the microphone and system audio recording when macOS asks.
 3. In Settings, allow Accessibility. Still needs it to read Teams and Meet captions.
-4. For Google Meet in Chrome, Arc, Edge or Brave, load the extension from Settings ▸ Show Google Meet Extension in Finder.
+4. For Google Meet in Chrome, Arc, Edge or Brave, load the extension from Settings ▸ Show Google Meet Extension in Finder. Do it in each browser profile that you use for Meet, and keep Developer mode on: Chrome turns the extension off without it.
 5. For Claude Code: `claude mcp add still -- /Applications/Still.app/Contents/Helpers/still-mcp`
 
 ## Build

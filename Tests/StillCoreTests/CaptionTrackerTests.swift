@@ -23,6 +23,17 @@ import Testing
         #expect(tracker.finish().isEmpty)
     }
 
+    @Test func meetCaptionThatGrowsAfterAPauseNamesTheSpeakerAgain() {
+        var tracker = CaptionTracker(source: .meetCaptions, settleAfter: 6)
+        _ = tracker.observe([CaptionRow(id: "1", speaker: "Anna", text: "First.")], at: 0)
+        _ = tracker.observe([CaptionRow(id: "1", speaker: "Anna", text: "First.")], at: 6)
+
+        _ = tracker.observe([CaptionRow(id: "1", speaker: "Anna", text: "First. Second")], at: 60)
+        _ = tracker.observe([CaptionRow(id: "1", speaker: "Anna", text: "First. Second point.")], at: 63)
+
+        #expect(tracker.finish() == [Cue(name: "Anna", start: 60, end: 63, text: "First. Second point.", source: .meetCaptions)])
+    }
+
     @Test func finishClosesEverythingStillOnScreenInOrder() {
         var tracker = CaptionTracker(source: .teamsCaptions)
         _ = tracker.observe([CaptionRow(id: "a", speaker: "Anna", text: "One"), CaptionRow(id: "b", speaker: "Bob", text: "Two")], at: 1)

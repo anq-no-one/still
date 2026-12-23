@@ -15,6 +15,8 @@ The script archives the Mac app, exports it with Developer ID, notarizes and sta
 | `appcast.xml` | The Sparkle update feed, read from `releases/latest/download/appcast.xml` |
 | `Still-2.0.0-dSYMs.zip` | Debug symbols. A copy also stays in `~/Library/Developer/Xcode/Archives/Still-dSYMs/` |
 
+If a file in `Extension/` changed since the last release, raise `version` in `Extension/manifest.json`. The extension reloads itself when the version on disk differs from the one that runs.
+
 Installed copies check the feed once a day and install a new version when Still quits. Settings ▸ Updates turns off the checks or the automatic install.
 
 Before a release, Xcode ▸ Settings ▸ Accounts has the Account Holder's Apple ID signed in. The export signs with the cloud-managed Developer ID certificate of that account, and Apple refuses that certificate to API keys. If a local **Developer ID Application** certificate is in the keychain, the script also signs the disk image with it.
