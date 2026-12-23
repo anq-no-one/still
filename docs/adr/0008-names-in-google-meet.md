@@ -8,7 +8,7 @@ Accepted. Tested in Chrome 159 against a mock page. Not yet confirmed in a live 
 
 ## Context
 
-In December, 21 Chrome calls gave no caption. The caption DOM is described in the [notes of meet-transcriber](https://github.com/ddanilyuk/meet-transcriber/blob/HEAD/docs/meet-dom.md), recorded in live calls from September to November 2026. According to these notes:
+In December, 20 Chrome calls gave no caption. The caption DOM is described in the [notes of meet-transcriber](https://github.com/ddanilyuk/meet-transcriber/blob/HEAD/docs/meet-dom.md), recorded in live calls from September to November 2026. According to these notes:
 
 - Some calls have the captions button inside a "Captions and translation" menu, and Still could not find it there.
 - Meet does not update captions while its tab is hidden, because it draws them with `requestAnimationFrame`.
