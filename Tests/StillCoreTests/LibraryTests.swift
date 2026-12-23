@@ -187,7 +187,9 @@ import Testing
         try library.create(meeting)
         let audio = try library.audio(of: mic, in: meeting)
         try Data([1]).write(to: audio)
-        for file in [audio, library.root.appending(path: "partial/meeting.json")] {
+        let unreadable = try library.audio(of: remote, in: meeting)
+        try Data([1]).write(to: unreadable)
+        for file in [audio, unreadable, library.root.appending(path: "partial/meeting.json")] {
             try FileManager.default.setAttributes([.modificationDate: start], ofItemAtPath: file.path)
         }
 
@@ -199,6 +201,29 @@ import Testing
         #expect(closed.tracks == [mic])
         #expect(!closed.audioLost)
         #expect(library.untranscribed(at: start).map(\.id) == [meeting.id])
+    }
+
+    @Test func staysOpenWhileADeclaredTrackHasNotArrived() throws {
+        let tracks = [Track(role: .me, file: "me.caf", startOffset: 0), Track(role: .others, file: "others.caf", startOffset: 0)]
+        let meeting = Meeting(id: "syncing", title: "Call", app: "Zoom", startedAt: start, recordedOn: "mac", tracks: tracks)
+        try library.create(meeting)
+        let mic = try library.audio(of: tracks[0], in: meeting)
+        try Data([1]).write(to: mic)
+        for file in [mic, library.root.appending(path: "syncing/meeting.json")] {
+            try FileManager.default.setAttributes([.modificationDate: start], ofItemAtPath: file.path)
+        }
+        let later = start.addingTimeInterval(Library.staleLease)
+        let exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }
+
+        #expect(library.recoverInterrupted(at: later, canRead: exists).isEmpty)
+        #expect(try library.meeting(meeting.id) == meeting)
+
+        let remote = try library.audio(of: tracks[1], in: meeting)
+        try Data([1]).write(to: remote)
+        try FileManager.default.setAttributes([.modificationDate: start], ofItemAtPath: remote.path)
+
+        #expect(library.recoverInterrupted(at: later, canRead: exists) == [meeting.id])
+        #expect(try library.meeting(meeting.id).tracks == tracks)
     }
 
     @Test func canonicalTranscriptIsReadableWhenMarkdownExportFails() throws {

@@ -158,6 +158,8 @@ public struct Library: Sendable {
         for (role, file) in inferred where !meeting.tracks.contains(where: { $0.role == role }) && names.contains(file) {
             meeting.tracks.append(Track(role: role, file: file, startOffset: 0))
         }
+        let missing = meeting.tracks.filter { !names.contains($0.file) }
+        guard missing.isEmpty || missing.count == meeting.tracks.count else { return false }
         let readable = meeting.tracks.filter { track in
             guard let url = try? audio(of: track, in: meeting) else { return false }
             return canRead(url)
