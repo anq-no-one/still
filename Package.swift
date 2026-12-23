@@ -13,7 +13,7 @@ let package = Package(
         .executable(name: "still-mcp", targets: ["still-mcp"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/FluidInference/FluidAudio", exact: "0.18.5"),
+        .package(url: "https://github.com/FluidInference/FluidAudio", exact: "0.18.8"),
     ],
     targets: [
         .target(name: "StillCore"),
