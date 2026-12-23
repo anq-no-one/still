@@ -37,6 +37,15 @@ private func cue(_ name: String, _ start: Double, _ end: Double, source: Cue.Sou
         #expect(transcript.phrases.map(\.speaker) == ["Anna", "Anna"])
     }
 
+    @Test func speechThatDiarizationMissedBelongsToTheOnlyOtherVoice() {
+        let words = words("hello there", from: 0) + words("bye", from: 20)
+        let alone = TrackRecognition(role: .others, words: words, turns: [Turn(voice: 0, start: 0, end: 1)])
+        let group = TrackRecognition(role: .others, words: words, turns: [Turn(voice: 0, start: 0, end: 0.35), Turn(voice: 1, start: 0.4, end: 1)])
+
+        #expect(assembler.transcript(of: [alone], cues: []).phrases.map(\.speaker) == ["Speaker 1", "Speaker 1"])
+        #expect(assembler.transcript(of: [group], cues: []).phrases.map(\.speaker) == ["Speaker 1", "Speaker 2", "Others"])
+    }
+
     @Test func captionNameWinsWhenDiarizationMergesTwoPeople() {
         let others = TrackRecognition(
             role: .others,

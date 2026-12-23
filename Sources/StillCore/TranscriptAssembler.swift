@@ -151,6 +151,7 @@ private struct VoiceLabels {
     private let naming: SpeakerNaming
     private let named: [Int: String]
     private let numbered: [Int: String]
+    private let onlyRemoteVoice: Int?
 
     init(pieces: [Piece], cues: [Cue], naming: SpeakerNaming) {
         self.cues = cues
@@ -166,6 +167,7 @@ private struct VoiceLabels {
         }
         let named = naming.voiceNames(spansByVoice, cues: cues)
         self.named = named
+        onlyRemoteVoice = order.count == 1 && Set(cues.map(\.name)).count <= 1 ? order.first : nil
 
         let anonymous = order.filter { named[$0] == nil }
         numbered = Dictionary(uniqueKeysWithValues: anonymous.enumerated().map { ($1, "Speaker \($0 + 1)") })
@@ -173,7 +175,7 @@ private struct VoiceLabels {
 
     func label(for piece: Piece) -> String {
         if let spoken = piece.captionName ?? naming.name(for: piece.span, cues: cues) { return spoken }
-        if let voice = piece.voice {
+        if let voice = piece.voice ?? (piece.role == .others ? onlyRemoteVoice : nil) {
             return named[voice] ?? numbered[voice] ?? Self.unknown
         }
         return piece.role == .others ? Self.others : Self.unknown
