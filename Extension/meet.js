@@ -3,6 +3,13 @@ let nextID = 1;
 let wasInMeeting = false;
 let lastCaptionsAttempt = 0;
 
+function iconButton(name) {
+  const icon = [...document.querySelectorAll(".google-symbols, .google-material-icons")].find(
+    (node) => node.textContent.trim() === name && node.closest("button")
+  );
+  return icon?.closest("button");
+}
+
 function inMeeting() {
   return Boolean(
     document.querySelector('[data-call-ended="false"]') ||
@@ -11,7 +18,10 @@ function inMeeting() {
 }
 
 function captionsRegion() {
-  return document.querySelector('[role="region"][aria-label="Captions"]');
+  return (
+    document.querySelector('[role="region"][aria-label="Captions"]') ||
+    document.querySelector('[jsname="dsyhDe"] [role="region"]')
+  );
 }
 
 function idOf(node) {
@@ -24,6 +34,9 @@ function idOf(node) {
 function captionRows(region) {
   const rows = [];
   for (const block of region.children) {
+    if (!block.querySelector("img")) {
+      continue;
+    }
     const lines = block.innerText
       .split("\n")
       .map((line) => line.trim())
@@ -42,9 +55,9 @@ function turnCaptionsOn() {
     return;
   }
   lastCaptionsAttempt = now;
-  const button = document.querySelector(
-    'button[aria-label="Turn on captions"], button[aria-label="Turn on live captions"]'
-  );
+  const button =
+    document.querySelector('button[aria-label="Turn on captions"], button[aria-label="Turn on live captions"]') ||
+    iconButton("closed_caption_off");
   button?.click();
 }
 

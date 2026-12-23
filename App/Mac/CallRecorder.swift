@@ -78,7 +78,7 @@ final class CallRecorder {
         session?.readCaptions(from: report)
         if let session {
             session.keepAudioFlowing()
-            lastError = session.audioWarning
+            lastError = session.audioWarning ?? session.captionWarning
         }
     }
 
@@ -119,6 +119,7 @@ final class CallRecorder {
         Diagnostics.record(.stopRequested)
         self.session = nil
         state = .idle
+        lastError = nil
         do {
             try session.finish()
             Diagnostics.record(.recordingSaved)
@@ -142,6 +143,9 @@ private final class Session {
     private var tracker: CaptionTracker?
     private var reader: CaptionReader?
     private var captionsRequested = false
+    private var captionsReceived = false
+    private(set) var captionWarning: String?
+    private static let captionLimit: TimeInterval = 60
     private static let stallLimit: TimeInterval = 3
     private static let warningLimit: TimeInterval = 10
 
@@ -197,11 +201,15 @@ private final class Session {
 
     func readCaptions(from report: ExtensionReport?) {
         let now = elapsed(mach_absolute_time())
+        captionWarning = nil
         if app.isBrowser, let report {
             if report.inMeeting, let title = report.title, !title.isEmpty, meeting.title != title {
                 meeting.title = title
             }
             observe(report.rows, source: .meetCaptions, at: now)
+            captionWarning = report.inMeeting && !captionsReceived && now >= Self.captionLimit
+                ? "Turn on captions in Meet to get speaker names."
+                : nil
             return
         }
         guard Accessibility.isTrusted, let reader = currentReader() else { return }
@@ -245,6 +253,7 @@ private final class Session {
     }
 
     private func observe(_ rows: [CaptionRow], source: Cue.Source, at now: TimeInterval) {
+        if !rows.isEmpty { captionsReceived = true }
         var tracker = tracker ?? CaptionTracker(source: source)
         tracker.observe(rows, at: now).forEach(cues.append)
         self.tracker = tracker
