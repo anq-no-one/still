@@ -1,4 +1,5 @@
 import Foundation
+import os
 import StillCore
 import StillEngine
 
@@ -13,6 +14,7 @@ func option(_ name: String) -> String? {
 let claimToken = option("--claim").flatMap(UUID.init(uuidString:)) ?? UUID()
 let appVersion = option("--app-version") ?? "Still (unknown version)"
 let library = Library(root: LibraryLocation.resolve())
+let logger = Logger(subsystem: "com.andrii.still", category: "transcription")
 
 do {
     guard let claim = try library.claimTranscription(of: id, token: claimToken, at: Date()) else {
@@ -26,8 +28,10 @@ do {
     try library.completeTranscription(transcript, claim: claim)
     print("\(id): \(transcript.phrases.count) phrases, speakers: \(transcript.speakers.joined(separator: ", "))")
 } catch TranscriptionInputError.unavailableAudio {
+    logger.error("\(String(describing: TranscriptionInputError.unavailableAudio), privacy: .public)")
     exit(TranscriptionExit.retry)
 } catch {
+    logger.error("\(String(describing: error), privacy: .public)")
     FileHandle.standardError.write(Data("\(id): \(error)\n".utf8))
     exit(1)
 }

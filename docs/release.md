@@ -33,6 +33,12 @@ To inspect recording logs on the Mac, run:
 log show --last 1h --predicate 'subsystem == "com.andrii.still" AND category == "recording"'
 ```
 
+To see why a transcription failed or waits for audio, run:
+
+```sh
+log show --last 1h --predicate 'subsystem == "com.andrii.still" AND category == "transcription"'
+```
+
 ## iPhone: TestFlight
 
 ```sh

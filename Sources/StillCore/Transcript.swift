@@ -61,20 +61,22 @@ public struct Phrase: Codable, Sendable, Equatable {
 public struct Transcript: Codable, Sendable, Equatable {
     public let phrases: [Phrase]
     public let transcribedWith: String?
+    public let speechMissedAfter: TimeInterval?
     let verifiedInputs: Bool?
 
-    public init(phrases: [Phrase], transcribedWith: String? = nil) {
-        self.init(phrases: phrases, transcribedWith: transcribedWith, verifiedInputs: nil)
+    public init(phrases: [Phrase], transcribedWith: String? = nil, speechMissedAfter: TimeInterval? = nil) {
+        self.init(phrases: phrases, transcribedWith: transcribedWith, speechMissedAfter: speechMissedAfter, verifiedInputs: nil)
     }
 
-    init(phrases: [Phrase], transcribedWith: String?, verifiedInputs: Bool?) {
+    init(phrases: [Phrase], transcribedWith: String?, speechMissedAfter: TimeInterval?, verifiedInputs: Bool?) {
         self.phrases = phrases
         self.transcribedWith = transcribedWith
+        self.speechMissedAfter = speechMissedAfter
         self.verifiedInputs = verifiedInputs
     }
 
     func verified() -> Transcript {
-        Transcript(phrases: phrases, transcribedWith: transcribedWith, verifiedInputs: true)
+        Transcript(phrases: phrases, transcribedWith: transcribedWith, speechMissedAfter: speechMissedAfter, verifiedInputs: true)
     }
 
     public var speakers: [String] {
@@ -91,6 +93,9 @@ public struct Transcript: Codable, Sendable, Equatable {
         }
         if let transcribedWith {
             lines.append("Transcribed with \(transcribedWith)")
+        }
+        if let speechMissedAfter {
+            lines.append("Warning: Still may have missed speech after \(Self.clock(speechMissedAfter)).")
         }
         lines.append("")
         for phrase in phrases {

@@ -27,6 +27,14 @@ import Testing
         #expect(decoded.recordedWith == nil)
     }
 
+    @Test func transcriptFileFromAnOlderVersionStillOpens() throws {
+        let json = #"{"phrases":[],"verifiedInputs":true}"#
+
+        let decoded = try JSONDecoder().decode(Transcript.self, from: Data(json.utf8))
+
+        #expect(decoded.speechMissedAfter == nil)
+    }
+
     @Test func transcriptShowsTheVersionThatRecordedTheMeeting() {
         let meeting = Meeting(id: "v", title: "Sync", app: "Zoom", startedAt: start, recordedOn: "mac", recordedWith: "Still 2.0.5 (1)")
 

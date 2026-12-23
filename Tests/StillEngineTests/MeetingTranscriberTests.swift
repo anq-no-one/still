@@ -72,6 +72,31 @@ import Testing
         #expect(library.meetings().map(\.id) == ["terms"])
     }
 
+    private struct LongSpeech: VoiceSeparator {
+        let model = "voices-v1"
+        let end: TimeInterval
+        func turns(in audio: URL) async throws -> [Turn] { [Turn(voice: 0, start: 0, end: end)] }
+    }
+
+    @Test(arguments: [(40.0, true), (5.0, false)])
+    func warnsOnlyWhenSpeechContinuesLongAfterTheLastWord(speechEnd: TimeInterval, warns: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "still-engine-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = Library(root: root)
+        let remote = Track(role: .others, file: "remote.caf", startOffset: 1)
+        let meeting = Meeting(id: "coverage", title: "Test", app: "Zoom", startedAt: .now, endedAt: .now, recordedOn: "mac", tracks: [remote])
+        try library.create(meeting)
+        try writeAudio(to: library.audio(of: remote, in: meeting))
+        let claim = try #require(try library.claimTranscription(of: meeting.id, token: UUID(), at: .now))
+
+        let transcript = try await MeetingTranscriber(recognizer: Recognizer(), separator: LongSpeech(end: speechEnd))
+            .transcribe(meeting, in: library, by: "Still 9.9 (1)")
+        try library.completeTranscription(transcript, claim: claim)
+
+        let markdown = try #require(library.markdown(of: meeting.id))
+        #expect(markdown.contains("Warning: Still may have missed speech after 00:00:01.") == warns)
+    }
+
     private func writeAudio(to url: URL) throws {
         let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
         let file = try AVAudioFile(forWriting: url, settings: format.settings)

@@ -40,15 +40,24 @@ public struct MeetingTranscriber: Sendable {
             }
         }
         var recognitions: [TrackRecognition] = []
+        var missed: [TimeInterval] = []
         for (track, audio) in inputs {
             let words = try await recognizer.words(in: audio).map { $0.shifted(by: track.startOffset) }
             let turns = track.role == .me || words.isEmpty
                 ? []
                 : try await separator.turns(in: audio).map { $0.shifted(by: track.startOffset) }
             recognitions.append(TrackRecognition(role: track.role, words: words, turns: turns))
+            if let lastWord = words.map(\.end).max(),
+               turns.reduce(0, { $0 + max(0, $1.end - max($1.start, lastWord)) }) > 30 {
+                missed.append(lastWord)
+            }
         }
         let phrases = assembler.transcript(of: recognitions, cues: library.cues(of: meeting.id), ownerName: meeting.ownerName).phrases
-        return Transcript(phrases: library.glossary().corrected(phrases), transcribedWith: [app, recognizer.model, separator.model].joined(separator: " · "))
+        return Transcript(
+            phrases: library.glossary().corrected(phrases),
+            transcribedWith: [app, recognizer.model, separator.model].joined(separator: " · "),
+            speechMissedAfter: missed.min()
+        )
     }
 }
 
