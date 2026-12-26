@@ -54,6 +54,8 @@ bin/check.sh        # unit tests, MCP smoke test, Mac and iOS builds
 xcodegen generate   # then open Still.xcodeproj
 ```
 
+`git config core.hooksPath .githooks` runs `bin/check.sh` before each push. There is no hosted CI.
+
 The core logic is a Swift package (`Sources/StillCore`, `StillMCP`, `StillCapture`, `StillEngine`), tested with `swift test`. `App/` holds the thin Mac and iOS apps.
 
 ## License
